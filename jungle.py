@@ -456,6 +456,7 @@ def status():
  minute=round(s['time']*60)
  print('难度:',s.get('difficulty','welcome'));print(f"第{minute//1440+1}天 {minute%1440//60:02d}:{minute%60:02d} | {'旱季' if season_at(s['time'])[0]=='dry' else '雨季'} {s['weather']} | {key()} {cell(s['x'],s['y'])}")
  print(' '.join(f'{k}:{round(v)}' for k,v in s['stats'].items()),f"负重:{weight():.1f}/50 | 异常:{len(s['wounds'])} | 寄生虫:{s['parasites']} | 发热:{s['fever']:.1f} | 污垢:{s['dirt']}")
+ print('生命上限:',round(sum(s['stats'][k] for k in ('carb','fat','protein','water'))/4,1),'食物中毒:',round(s.get('food_poison',0),1))
  if local_poison():print('危险预警:',local_poison()['kind'],'仍在附近；avoid 或 move 离开')
  print('手持:',{k:len(v) for k,v in hands().items() if v},'泥巴:',bool(s.get('carried_mud')))
  print('营地:',{k:v for k,v in camp().items() if k not in ('stock','sites','ground','storage_bins')},'| 行动: help / look / gather / move / craft / build / eat / drink / sleep / inspect')
@@ -494,11 +495,11 @@ def tick(h,effort=1):
   elif not q.get('bitten'):poison_bite(q['kind']);q['bitten']=True
  if s['weather'] in ('雨','暴雨') and not covered_site(camp(),s.get('player_site')):s['dirt']=max(0,s['dirt']-h*(1 if s['weather']=='雨' else 2))
  t=s['stats']; s['time']+=h;s['turn']+=1
- for k,r in [('carb',1.5),('fat',.8),('protein',1),('water',2.4)]:t[k]-=difficulty()['nutrition']*h*r*(.7+.3*effort+(s['parasites']*.18 if k!='water' else 0))
- t['energy']-=h*1.8*effort+s['fever']*h*.2
+ for k,r in [('carb',4/3),('fat',1),('protein',1),('water',2.4)]:t[k]-=difficulty()['nutrition']*h*r*(.7+.3*effort+(s['parasites']*.18 if k!='water' else 0))
+ t['energy']-=h*(1.8*effort+s['fever']*.2+s['parasites']*.3)
  s['awake_hours']=s.get('awake_hours',0)+(0 if a.action=='sleep' else h)
  if s['awake_hours']>=24:s['insomnia']=min(5,1+int((s['awake_hours']-24)//8))
- loss=h*(.2+sum(SANITY_DRAIN.get(w['type'],0) for w in s['wounds'])+.5*s['parasites']+.5*s.get('insomnia',0))*(1.5 if s.get('difficulty') in ('king','green_hell') else 1)
+ loss=h*(.2+sum(SANITY_DRAIN.get(w['type'],0) for w in s['wounds'])+.5*s['parasites']+.2*s['fever']+.5*s.get('insomnia',0))*(1.5 if s.get('difficulty') in ('king','green_hell') else 1)
  t['sanity']-=loss
  t['energy']-=h*.5*s.get('insomnia',0)
  if a.action not in ('move','hunt','fish','gather','fight','flee','swim'):
@@ -510,12 +511,20 @@ def tick(h,effort=1):
    s['enemy']='phantom';print('一个人影突然逼近！必须 fight 或 flee。')
  if difficulty()['sanity'] and t['sanity']<=0:print('视野昏暗，难以分辨真实与幻象。')
  if not difficulty()['sanity']:t['sanity']=100
- if not difficulty()['environment']:s['wounds']=[];s['parasites']=0;s['fever']=0;t['health']=100;t['energy']=100
+ if not difficulty()['environment']:s['wounds']=[];s['parasites']=0;s['fever']=0;s['food_poison']=0;t['health']=100;t['energy']=100
  if not difficulty()['nutrition']:t.update(dict.fromkeys(('carb','fat','protein','water'),100))
- # v0.22: health regeneration and ongoing damage use game hours.
+ # v0.23: nutrition ratios and illness effects; rates are adaptation values.
+ poison=max(0,s.get('food_poison',0));elapsed=min(poison,h*(2 if a.action=='sleep' else 1))
+ if poison and difficulty()['nutrition']:
+  episodes=math.ceil(poison)-math.ceil(poison-elapsed)
+  if episodes:
+   for k in ('carb','fat','protein','water'):t[k]-=5*episodes*difficulty()['nutrition']
+   print('食物中毒：呕吐',episodes,'次')
+ s['food_poison']=max(0,poison-elapsed)
  wounds=[w['type'] for w in s['wounds']]
  for w in s['wounds']:
   if w['type']=='bleed' and s['dirt']>=3 and rng().random()<.15*h:w['type']='infection'
+ if 'infection' in wounds:s['fever']=max(1,s['fever'])
  if difficulty()['nutrition']:t['water']-=h*.4*s['fever']*difficulty()['nutrition']
  s['fever']=max(0,s['fever']-h*.08)
  for k in t:t[k]=max(0,min(100,t[k]))
@@ -978,7 +987,7 @@ elif cmd=='eat':
  if i not in FOOD and not i.startswith('spoiled'):die('不可食用')
  take(i)
  t['sanity']+=SANITY_FOOD.get(i,0)
- if i.startswith('spoiled'):s['parasites']+=2;t['health']-=8
+ if i.startswith('spoiled'):s['food_poison']=s.get('food_poison',0)+3
  else:
   for k,v in zip(('carb','fat','protein','water'),FOOD[i][:4]):t[k]+=v
   if i=='coconut':produce({'shell':2})
@@ -1046,8 +1055,8 @@ elif cmd=='sleep':
   else:
    if len(args)!=1:raise ValueError
    h=float(i)
-  if not math.isfinite(h) or not 0<h<=24:raise ValueError
- except (ValueError,IndexError):die('sleep HOURS (0至24小时) 或 sleep until HH:MM')
+  if not math.isfinite(h) or not 0<h<=8:raise ValueError
+ except (ValueError,IndexError):die('sleep HOURS (0至8小时) 或 sleep until HH:MM')
  bed=bool(c.get('bed') or c.get('log_bed') or c.get('bamboo_shelter'))
  risk=0 if c.get('log_bed') else .10 if bed else .60
  if c.get('fire_until',0)>s['time']:risk*=.5
