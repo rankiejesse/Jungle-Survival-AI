@@ -122,6 +122,27 @@ def canbag(i,n=1):
   if i in group and sum(bagcount(k) for k in group)+n>cap:return False
  return True
 def canhold(i,n=1):return i in HEAVY and i!='mud' and not any(v for k,v in hands().items() if k!=i) and len(hands().get(i,[]))+n<=HEAVY[i]
+# v0.15 food preservation; hours, None means nonperishable.
+SHELF_LIFE={'banana':48,'nut':72,'coconut':None,'brazil_nut':None,'coconut_flesh':48,'raw_meat':20,'capybara_meat':20,'tapir_meat':20,'peccary_meat':20,'fish':None,'fish_fillet':20,'cooked_meat':48,'cooked_fish':48,'dried_meat':124,'smoked_meat':96,'mushroom':24,'blue_mushroom':24,'yellow_mushroom':33,'orange_fruit':48,'soursop':48,'monstera_fruit':None,'canned_food':None,'honey':None,'cassava':48,'malanga':48,'heart_of_palm':48,'water_lily':48,'crop':48,'brazil_kernel':48}
+FOOD['smoked_meat']=(0,9,36,0,96);FOOD['brazil_kernel']=(1,35,2,0,48)
+W.update({'smoked_meat':1.2,'brazil_kernel':.1})
+HARVEST['brazil_nut']={'brazil_kernel':1,'brazil_nut_shell':1}
+FERT.update({'compost':100,'spoiled_coconut_flesh':8,'spoiled_brazil_kernel':4})
+COMPOST.update({'spoiled_meat','spoiled_coconut_flesh','spoiled_brazil_kernel'})
+def expiry(i):
+ life=SHELF_LIFE.get(i,FOOD[i][4] if i in FOOD else None)
+ return -1 if life is None else s['time']+life
+def spoiled_as(i):
+ return 'dry_leaf_bundle' if i=='small_leaf_pile' else 'spoiled_'+i if 'spoiled_'+i in FERT else 'spoiled_meat' if 'meat' in i or 'fish' in i else 'spoiled'
+def decay_stock(stock):
+ for k,v in list(stock.items()):
+  if k in SHELF_LIFE and SHELF_LIFE[k] is None:
+   stock[k]=[-1]*len(v);continue
+  expired=sum(0<=x<=s['time'] for x in v)
+  stock[k]=[x for x in v if x<0 or x>s['time']]
+  if expired:stock.setdefault(spoiled_as(k),[]).extend([-1]*expired)
+def freshness(stock):
+ return {k:['永久' if x<0 else round(max(0,x-s['time']),2) for x in v] for k,v in stock.items() if k in FOOD and v}
 def receive(i,vals):
  if i in HEAVY:
   if not canhold(i,len(vals)):return False
@@ -200,7 +221,7 @@ def ground():return camp().setdefault('ground',{})
 def produce(items):
  for k,n in items.items():
   for _ in range(n):
-   if not add(k):ground().setdefault(k,[]).append(s['time']+FOOD[k][4] if k in FOOD else s['time']+12 if k=='small_leaf_pile' else -1)
+   if not add(k):ground().setdefault(k,[]).append(expiry(k) if k in FOOD else s['time']+12 if k=='small_leaf_pile' else -1)
  print('获得/落地',items)
 # Negative values below -1 encode individual durability, not expiry.
 def encode_dur(d):return -1-max(1,min(100,int(d)))
@@ -302,7 +323,7 @@ def cell(x,y): return random.Random(f"{s['seed']}:{x}:{y}").choice(list(BIOMES))
 def key():return f"{s['x']},{s['y']}"
 def camp():return s['camps'].setdefault(key(),{})
 def add(i,n=1):
- return receive(i,[s['time']+FOOD[i][4] if i in FOOD else s['time']+12 if i=='small_leaf_pile' else encode_dur(100) if i in DURABLE else -1]*n)
+ return receive(i,[expiry(i) if i in FOOD else s['time']+12 if i=='small_leaf_pile' else encode_dur(100) if i in DURABLE else -1]*n)
 def has(i,n=1):return count(i)>=n
 def take(i,n=1):
  if not has(i,n):die('缺少 '+i)
@@ -341,7 +362,7 @@ def check_slot(where,exclude=None):
  c=camp()
  if not (c.get('fire') or c.get('stone_ring')):die('没有火堆')
  cap=4 if c.get('stone_ring') or c.get('grill') else 2
- if sum(v['where']=='fire' and v.get('coord')==key() and k!=exclude for k,v in vessels().items())>=cap:die('烹饪槽已满')
+ if sum(v['where']=='fire' and v.get('coord')==key() and k!=exclude for k,v in vessels().items())+len(camp().get('food_slots',[]))>=cap:die('烹饪槽已满')
 def clear_liquid(v):v.update(volume=0.,quality=None,ingredient=None,progress=0.,ready=False)
 def put_water(v,q,n):
  if v['ingredient']:die('不能给汤加水')
@@ -449,27 +470,23 @@ def tick(h,effort=1):
   if c.get('mud_shower') and s['weather']!='晴':c['shower']=min(100,c.get('shower',0)+h*10)
   if c.get('mud_mixer') and s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):c['mixwater']=min(160,c.get('mixwater',0)+h*20)
   if c.get('mud_filter') and s['weather']!='晴':c['cleanwater']=min(8,c.get('cleanwater',0)+h*.5)
-  for k,v in list(c.get('ground',{}).items()):
-   expired=sum(0<=x<=s['time'] for x in v);c['ground'][k]=[x for x in v if x<0 or x>s['time']]
-   if expired:c['ground'].setdefault('dry_leaf_bundle' if k=='small_leaf_pile' else 'spoiled',[]).extend([-1]*expired)
-  for b,stock in c.get('storage_bins',{}).items():
-   for k,v in list(stock.items()):
-    expired=sum(0<=x<=s['time'] for x in v);stock[k]=[x for x in v if x<0 or x>s['time']]
-    if expired:stock.setdefault('spoiled',[]).extend([-1]*expired)
+  decay_stock(c.get('ground',{}))
+  for site in c.get('sites',[]):decay_stock(site.get('objects',{}))
+  for stock in c.get('storage_bins',{}).values():decay_stock(stock)
   for job in c.get('jobs',[]):
    if job['kind']=='dry' and s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):continue
    if job['kind']=='smoke' and c.get('fire_until',0)<s['time']:continue
-   job['left']=max(0,job['left']-h)
+   if job['left']>0:
+    job['left']=max(0,job['left']-h)
+    if job['left']==0:job['finished_at']=s['time']
+  if c.get('fire_until',0)>s['time']:
+   for slot in c.get('food_slots',[]):slot['left']=max(0,slot['left']-h)
   for trap in TRAPS:
    if c.get(trap) and trap in c.get('armed',{}) and s['time']>=c['armed'][trap]:c.setdefault('ready_traps',{})[trap]=True
   farm_tick(c,h)
   animal_tick(c,h)
   if c.get('queen'):c['honey']=min(5,c.get('honey',0)+h/4)
- for i in list(s['bag']):
-  expired=[v for v in s['bag'][i] if v>=0 and v<=s['time']];s['bag'][i]=[v for v in s['bag'][i] if v not in expired]
-  if expired:
-   spoiled='dry_leaf_bundle' if i=='small_leaf_pile' else 'spoiled_'+i if 'spoiled_'+i in FERT else ('spoiled_meat' if 'meat' in i or 'fish' in i else 'spoiled')
-   s['bag'].setdefault(spoiled,[]).extend([-1]*len(expired));print(i,'干燥' if i=='small_leaf_pile' else '腐坏',len(expired))
+ decay_stock(s['bag'])
  if t['health']<=0:s['dead']=True;print('死亡，存档终结。')
 def hazard(pace='normal'):
  r=rng();p=r.random();d=difficulty()
@@ -528,12 +545,13 @@ if cmd=='blueprints':
 if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready']) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
-if cmd=='help':print('containers | place_container ITEM/ID ground/fire/bag | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
 if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
 if cmd=='animals':print(list(enumerate(c.get('animals',[]))));raise SystemExit
 if cmd=='status':status();raise SystemExit
+if cmd=='food_timers':print('保质期小时',SHELF_LIFE,'背包剩余小时',freshness(s['bag']),'地面',freshness(c.get('ground',{})),'库存',{k:freshness(v) for k,v in c.get('storage_bins',{}).items()},'加工槽',c.get('jobs',[]),'烹饪槽',c.get('food_slots',[]));raise SystemExit
 if cmd=='bag':print({k:len(v) for k,v in s['bag'].items() if v});print('逐件耐久',durable_items());raise SystemExit
 if cmd=='map':print('已探索:',s['seen']);raise SystemExit
 if cmd=='recipes':print('制作',REC,'建造',BUILD);raise SystemExit
@@ -742,11 +760,21 @@ elif cmd in ('smoke','start_dry','charcoal','smelt'):
  elif kind=='charcoal':pay({'stick':8,'tinder':1})
  else:pay({'iron_ore':1,'charcoal':3})
  jobs.append({'kind':kind,'left':{'dry':24,'smoke':8,'charcoal':12,'smelt':6}[kind]})
+elif cmd=='eat_rack':
+ job=next((j for j in c.get('jobs',[]) if j['kind']==i and j['left']<=0 and i in ('dry','smoke')),None)
+ if not job:die('没有可食用成品')
+ out='dried_meat' if i=='dry' else 'smoked_meat'
+ for k,v in zip(('carb','fat','protein','water'),FOOD[out][:4]):t[k]+=v
+ t['sanity']+=3;c['jobs'].remove(job);h=.15
 elif cmd=='collect_job':
  jobs=c.get('jobs',[]);job=next((j for j in jobs if j['kind']==i and j['left']<=0),None)
  if not job:die('尚未完成')
- out,n={'dry':('dried_meat',1),'smoke':('dried_meat',1),'charcoal':('charcoal',5),'smelt':('melted_iron',1)}[i]
- if not add(out,n):die('背包满')
+ out,n={'dry':('dried_meat',1),'smoke':('smoked_meat',1),'charcoal':('charcoal',5),'smelt':('melted_iron',1)}[i]
+ if i in ('dry','smoke'):
+  end=job.get('finished_at',s['time'])+SHELF_LIFE[out]
+  if not receive('spoiled_meat' if end<=s['time'] else out,[-1 if end<=s['time'] else end]):die('背包满')
+ else:
+  if not add(out,n):die('背包满')
  if i=='charcoal':add('ash')
  jobs.remove(job)
 elif cmd=='arm_trap':
@@ -794,7 +822,7 @@ elif cmd=='compost_add':
 elif cmd=='compost_collect':
  if not c.get('composter') or c.get('compost_stock',0)<100 or c.get('compost_left',24)>0:die('堆肥未完成')
  if not add('compost',2):die('背包满')
- c['compost_stock']=0;c['compost_left']=24
+ produce({'maggots':2});c['compost_stock']=0;c['compost_left']=24
 elif cmd=='fill_trough':
  if i in WATERS:
   if not c.get('water_trough'):die('无饮水槽')
@@ -859,13 +887,14 @@ elif cmd in ('craft','build'):
  if cmd=='build':finish_site(qsite,i)
  h=1 if cmd=='craft' else 2
 elif cmd=='eat':
- if i not in FOOD and i!='spoiled':die('不可食用')
+ if i not in FOOD and not i.startswith('spoiled'):die('不可食用')
  take(i)
  t['sanity']+=SANITY_FOOD.get(i,0)
- if i=='spoiled':s['parasites']+=2;t['health']-=8
+ if i.startswith('spoiled'):s['parasites']+=2;t['health']-=8
  else:
   for k,v in zip(('carb','fat','protein','water'),FOOD[i][:4]):t[k]+=v
   if i=='coconut':produce({'shell':2})
+  if i=='brazil_nut':produce({'brazil_nut_shell':1})
   if i in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):s['parasites']+=1
   if s['dirt']>0 and r.random()<min(1,s['dirt']*.2):s['parasites']+=1
   if i in ('mushroom','blue_mushroom','soursop'):s['parasites']=max(0,s['parasites']-(1 if i=='mushroom' else 2))
@@ -888,6 +917,25 @@ elif cmd=='light':
  if c.get('fire_until',0)>s['time']:die('已经点燃')
  if c.get('embers'):die('先收集余烬')
  tinder_take(i or next((k for k in sorted(TINDER) if has(k)),'tinder'));tool_use([(FIRETOOLS-{'plank'},5)]);c['fire_until']=s['time']+8
+elif cmd=='cook_slot':
+ if c.get('fire_until',0)<=s['time']:die('需要燃烧的火堆')
+ if i not in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):die('需要生肉或鱼')
+ slots=c.setdefault('food_slots',[])
+ used=sum(v.get('where')=='fire' and v.get('coord')==key() for v in s.get('containers',{}).values())
+ if len(slots)+used >= (4 if c.get('stone_ring') or c.get('grill') else 2):die('烹饪槽满')
+ take(i);slots.append({'item':'cooked_fish' if i in ('fish','fish_fillet') else 'cooked_meat','left':.25});h=.25
+elif cmd in ('collect_cooked','eat_cooked'):
+ slots=c.get('food_slots',[])
+ try:idx=int(i);slot=slots[idx];assert idx>=0
+ except:die('无此烹饪槽')
+ if slot['left']>0:die('尚未熟透')
+ out=slot['item']
+ if cmd=='collect_cooked':
+  if not add(out):die('背包满')
+ else:
+  for k,v in zip(('carb','fat','protein','water'),FOOD[out][:4]):t[k]+=v
+  t['sanity']+=5
+ slots.pop(idx);h=.15
 elif cmd in ('boil','cook','dry'):
  if cmd!='dry' and c.get('fire_until',0)<=s['time']:die('需要燃烧的火堆')
  if cmd=='boil':
@@ -971,8 +1019,10 @@ elif cmd=='torch':
 elif cmd in ('queen','ants'):
  target='hive' if cmd=='queen' else 'anthill'
  if target not in BIOMES[cell(s['x'],s['y'])]:die('附近没有')
- if s['time']>=s.get('torch_until',0):armor_hit(r.choice(LIMBS),'rash',0);t['sanity']-=5;print('被蜇伤')
- else:add('queen_bee' if cmd=='queen' else 'ants');print('采集成功')
+ armed=all(s.get('equipped_armor',{}).get(l,{}).get('durability',0)>0 for l in ('left_arm','right_arm'))
+ if s['time']<s.get('torch_until',0):produce({'queen_bee' if cmd=='queen' else 'ants':1});print('火把驱散蜂群/蚁群，采集成功')
+ elif armed:produce({'queen_bee' if cmd=='queen' else 'ants':1});print('护甲挡住蛰伤，挥手驱赶，行动受扰');h=1.5
+ else:s['wounds'].append({'limb':r.choice(['left_arm','right_arm']),'type':'rash'});t['sanity']-=5;print('被蛰伤')
  if cmd=='ants' and difficulty()['predators'] and r.random()<.2:s['enemy']='anteater'
 elif cmd=='colonize':
  if not c.get('beehive') or c.get('queen'):die('需要空蜂箱')
