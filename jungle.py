@@ -436,7 +436,8 @@ def pay(d):
  if not all(has(i,n) for i,n in d.items()):die('材料不足 '+str(d))
  for i,n in d.items():take(i,n)
 def status():
- print('难度:',s.get('difficulty','welcome'));print(f"第{int(s['time']//24)+1}天 {int(s['time']%24):02d}:{int(s['time']%1*60):02d} | {'旱季' if season_at(s['time'])[0]=='dry' else '雨季'} {s['weather']} | {key()} {cell(s['x'],s['y'])}")
+ minute=round(s['time']*60)
+ print('难度:',s.get('difficulty','welcome'));print(f"第{minute//1440+1}天 {minute%1440//60:02d}:{minute%60:02d} | {'旱季' if season_at(s['time'])[0]=='dry' else '雨季'} {s['weather']} | {key()} {cell(s['x'],s['y'])}")
  print(' '.join(f'{k}:{round(v)}' for k,v in s['stats'].items()),f"负重:{weight():.1f}/50 | 异常:{len(s['wounds'])} | 寄生虫:{s['parasites']} | 发热:{s['fever']:.1f} | 污垢:{s['dirt']}")
  if local_poison():print('危险预警:',local_poison()['kind'],'仍在附近；avoid 或 move 离开')
  print('手持:',{k:len(v) for k,v in hands().items() if v},'泥巴:',bool(s.get('carried_mud')))
@@ -455,10 +456,14 @@ def exposure(hours):
  biome=cell(s['x'],s['y']);rain=s['weather']!='晴'
  rate={'forest':.12,'grove':.10,'river':.22,'ridge':.035}[biome]*(1.5 if rain else 1)
  rr=random.Random(f"{s['seed']}:{s['turn']}:leeches")
- if rr.random()<1-math.exp(-rate*hours):
+ if rr.random()<1-math.exp(-rate*action_hours(hours)):
   limb=rr.choice(LIMBS);n=rr.randint(1,3)
   s['wounds'].extend({'limb':limb,'type':'leech'} for _ in range(n));print('皮肤有异样，请检查四肢。')
+ACTION_TIME_FACTOR=.6
+def action_hours(h):
+ return h if a.action in ('sleep','wait','dry','cook_slot') else h*ACTION_TIME_FACTOR
 def tick(h,effort=1):
+ h=action_hours(h)
  start=s['time']
  q=local_poison()
  if q and q['turn']<s['turn'] and a.action not in ('avoid','move','flee','strike_hazard'):
@@ -492,9 +497,9 @@ def tick(h,effort=1):
  for k in t:t[k]=max(0,min(100,t[k]))
  cap=sum(t[k] for k in ('carb','fat','protein','water'))/4
  if t['water']==0:t['health']-=h*3
- elif t['health']>0:t['health']+=h*.3
+ elif t['health']>0 and a.action!='sleep':t['health']+=h*.3
  t['health']=max(0,min(cap,t['health']))
- if t['energy']<=0:t['energy']=25;s['time']+=3;s['awake_hours']=0;s['dirt']=min(5,s['dirt']+2);s['wounds'].append({'limb':rng().choice(LIMBS),'type':'worm'});print('昏倒，醒来发现异常。')
+ if t['energy']<=0 and a.action!='sleep' and t['health']>0:t['energy']=25;s['time']+=3;s['awake_hours']=0;s['dirt']=min(5,s['dirt']+2);s['wounds'].append({'limb':rng().choice(LIMBS),'type':'worm'});print('昏倒，醒来发现异常。')
  end=s['time'];pos=start
  while pos<end-1e-8:
   boundary=min(end,(math.floor(pos/6)+1)*6)
@@ -594,7 +599,7 @@ if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready']) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
-if cmd=='help':print('season | status 查看季节与营地烟雾暴露');print('food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('season | status 查看季节与营地烟雾暴露');print('food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
 if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
@@ -998,17 +1003,32 @@ elif cmd in ('boil','cook','dry'):
   if not c.get('dryer') or (s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter'))):die('需要干燥架及避雨条件')
   take('raw_meat');add('dried_meat');h=24
 elif cmd=='sleep':
- try:h=float(i)
- except:die('指定1至10小时')
- if not 1<=h<=10:die('指定1至10小时')
- t['energy']+=h*10;s['awake_hours']=0;s['insomnia']=max(0,s.get('insomnia',0)-int(h//2))
+ try:
+  if i=='until':
+   hh,mm=map(int,args[1].split(':'))
+   if len(args)!=2 or not (0<=hh<24 and 0<=mm<60):raise ValueError
+   h=(hh+mm/60-s['time']%24)%24
+   if h<1e-8 or h>24-1e-8:h=24
+  else:
+   if len(args)!=1:raise ValueError
+   h=float(i)
+  if not math.isfinite(h) or not 0<h<=24:raise ValueError
+ except (ValueError,IndexError):die('sleep HOURS (0至24小时) 或 sleep until HH:MM')
  bed=bool(c.get('bed') or c.get('log_bed') or c.get('bamboo_shelter'))
- t['sanity']+=h*(2 if bed else -.5)
- if not bed:s['dirt']=min(5,s['dirt']+h*.3)
  risk=0 if c.get('log_bed') else .10 if bed else .60
  if c.get('fire_until',0)>s['time']:risk*=.5
- if difficulty()['environment'] and r.random()<risk:s['wounds'].append({'limb':r.choice(LIMBS),'type':'worm'})
- s['fever']=max(0,s['fever']-h*.5)
+ s['awake_hours']=0;remaining=h;slept=0;old_insomnia=s.get('insomnia',0)
+ while remaining>1e-8 and not s['dead']:
+  step=min(.25,remaining);slept+=step;remaining-=step
+  t['energy']+=step*10;s['insomnia']=max(0,old_insomnia-int(slept//2))
+  t['sanity']+=step*(2 if bed else -.5)
+  if not bed:s['dirt']=min(5,s['dirt']+step*.3)
+  s['fever']=max(0,s['fever']-step*.5)
+  tick(step)
+ if not s['dead'] and difficulty()['environment'] and r.random()<risk:s['wounds'].append({'limb':r.choice(LIMBS),'type':'worm'})
+ print('实际睡眠',round(slept,3),'小时')
+ if not s['dead'] and not difficulty()['permadeath'] and bed:s['checkpoint']={k:v for k,v in s.items() if k!='checkpoint'}
+ save();status();raise SystemExit
 elif cmd=='swim':
  if not water_quality():die('需要水域')
  s['dirt']=0;h=.5;exposure(h)
