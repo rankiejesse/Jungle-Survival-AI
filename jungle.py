@@ -1,0 +1,951 @@
+#!/usr/bin/env python3
+import argparse,json,random,os,math
+from pathlib import Path
+P=argparse.ArgumentParser(); P.add_argument('--save',default='jungle_save.json'); P.add_argument('action'); P.add_argument('args',nargs='*'); a=P.parse_args(); path=Path(a.save)
+FOOD={'banana':(25,0,0,0,48),'nut':(1,35,2,0,48),'coconut':(5,10,0,15,48),'mushroom':(5,0,0,0,24),'raw_meat':(0,8,30,0,12),'cooked_meat':(0,10,40,0,48),'dried_meat':(0,8,32,0,120),'fish':(0,4,20,0,12),'cooked_fish':(0,5,25,0,48),'crop':(35,0,0,0,48)}
+REC={'axe':{'stick':1,'stone':1,'rope':1},'spear':{'long_stick':1,'stone':1,'rope':1},'bow':{'long_stick':1,'rope':1},'arrow':{'stick':1,'feather':2},'bandage':{'leaf':1},'tobacco_bandage':{'bandage':1,'tobacco':1},'needle':{'bone':1},'bowl':{'shell':1},'drill':{'stick':2},'armor':{'leaf':2,'stick':3,'rope':2}}
+BUILD={'bed':{'leaf':5,'stick':3},'roof':{'long_stick':4,'rope':4,'leaf':6},'fire':{'stick':6},'dryer':{'long_stick':4,'rope':3},'trap':{'stick':5,'rope':2},'plot':{'stick':4,'rope':2},'collector':{'long_stick':3,'rope':2,'leaf':3},'chest':{'stick':6,'rope':2}}
+BIOMES={'forest':['stick','long_stick','rope','leaf','banana','nut','mushroom','tobacco','stone','feather','tinder'],'river':['stone','stick','fish','leaf','coconut','mushroom'],'grove':['banana','coconut','nut','leaf','rope','stick'],'ridge':['stone','long_stick','stick','tobacco','feather','tinder']}
+W={'stone':.5,'long_stick':1.2,'stick':.3,'raw_meat':.8,'cooked_meat':.7,'dried_meat':.4,'water':.5,'dirty_water':.5,'axe':1,'spear':1.2,'bow':.8}
+FOOD.update({'blue_mushroom':(2,0,0,0,24),'soursop':(16,0,0,8,48),'honey':(25,0,0,0,120)})
+REC.update({'torch':{'stick':1,'rope':1},'blowpipe':{'long_stick':1,'rope':1},'dart':{'stick':1,'frog':1}})
+BUILD.update({'pen':{'long_stick':8,'rope':6},'beehive':{'stick':6,'rope':2},'trough':{'long_stick':2,'stick':4}})
+for b in BIOMES.values():b.extend(['blue_mushroom','soursop','frog','hive','anthill'])
+# v0.3: game-only recipes and discovery map
+REC.update({'weak_spear':{'long_stick':1},'stone_blade':{'small_stone':2},'stone_spear':{'long_stick':1,'stone_blade':1,'rope':1},'bone_spear':{'long_stick':1,'bone':1,'rope':1},'bamboo_spear':{'long_bamboo':1},'bamboo_bow':{'long_bamboo':1,'rope':1},'bone_knife':{'bone':1,'rope':1},'arrow':{'small_stick':1,'feather':2},'drill':{'stick':1,'small_stick':1},'bandage':{'molineria':1}})
+BUILD.update({'bed':{'palm_leaf':10},'fire':{'small_stick':6,'stick':8},'dryer':{'long_stick':7,'rope':11,'small_stick':11,'needle':3},'collector':{'long_stick':4,'stick':4,'rope':4,'banana_leaf':11},'chest':{'stick':10,'mud_brick':2,'plank':2},'plot':{'stick':4,'plank':4},'stone_ring':{'big_stone':4,'stone':8},'grill':{'long_stick':6,'rope':2},'filter':{'long_stick':2,'bamboo_log':1,'rope':2,'charcoal':3,'stone':2},'fish_trap':{'stick':27},'cage_trap':{'small_stick':6,'stick':16,'rope':4},'killer_trap':{'log':4,'long_stick':1,'rope':7,'stick':1,'small_stick':4},'snare':{'log':2,'long_stick':1,'rope':8,'stick':2},'log_bed':{'log':3,'long_stick':2,'rope':4,'palm_leaf':8},'smoker':{'long_bamboo':4,'bamboo_stick':14,'rope':6,'banana_leaf':5},'bamboo_shelter':{'long_bamboo':8,'rope':6,'palm_leaf':8},'weapon_rack':{'long_stick':7,'rope':4},'prawn_trap':{'bamboo_log':1,'rope':2},'rod_trap':{'log':2,'long_stick':1,'rope':4,'small_stick':2,'fish_hook':1},'mud_mixer':{'log':4,'stick':8},'large_plot':{'stick':4,'log':4}})
+POI={(46,26):('废弃部落营地',['dryer','stone_ring','cage_trap']),(51,27):('制毒工厂',['collector','grill']),(51,28):('工厂外围',['killer_trap']),(51,19):('钓鱼码头',['filter','fish_trap']),(40,24):('坠机洞穴',['log_bed']),(40,19):('电梯洞穴',['snare']),(53,16):('废弃营地',['smoker']),(52,16):('蝎子洞穴',['bamboo_shelter']),(47,17):('西部营地',['weapon_rack']),(35,25):('水蟒岛',['prawn_trap','rod_trap'])}
+LOCKED={b for _,bs in POI.values() for b in bs}
+for b in BIOMES.values():b.extend(['small_stick','small_stone','big_stone','palm_leaf','banana_leaf','molineria','log','plank','feather'])
+BIOMES['grove'].extend(['long_bamboo','bamboo_stick','bamboo_log']);BIOMES['river'].extend(['mud']);BIOMES['ridge'].extend(['charcoal','obsidian'])
+REC.update({'mud_brick':{'mud':2,'charcoal':1},'fish_hook':{'bone':1},'plank':{'log':1}})
+W.update({'log':4,'big_stone':2,'small_stone':.15,'small_stick':.1,'plank':1,'long_bamboo':1,'bamboo_log':3,'mud':2,'mud_brick':2,'palm_leaf':.4,'banana_leaf':.4})
+FOOD.update({'brazil_nut':(1,35,2,0,72),'orange_fruit':(15,0,0,5,48),'yellow_mushroom':(5,0,0,0,24),'canned_food':(20,15,25,0,720),'capybara_meat':(0,10,35,0,12),'tapir_meat':(0,12,40,0,12),'peccary_meat':(0,8,30,0,12)})
+BIOMES['forest'].extend(['brazil_nut','orange_fruit','yellow_mushroom'])
+WEAPONS={'weak_spear':(.45,25),'spear':(.65,50),'stone_spear':(.70,60),'bone_spear':(.72,65),'bamboo_spear':(.55,35),'bow':(.75,60),'bamboo_bow':(.75,55)}
+# v0.4 building simulation
+BUILD.update({'mud_mixer':{'stick':4,'log':8},'log_bed':{'log':4,'stick':8,'long_stick':6,'palm_leaf':8},'pen':{'long_stick':13,'rope':13,'stick':5},'beehive':{'long_stick':4,'rope':2,'stick':16,'mud_brick':2},'water_trough':{'stick':4,'long_stick':2,'mud_brick':2},'mud_filter':{'long_stick':8,'mud_brick':5,'charcoal':6,'small_stone':8,'big_stone':3,'bamboo_stick':1},'mud_shower':{'log':4,'long_stick':6,'rope':4,'mud_brick':8,'bamboo_stick':1},'charcoal_furnace':{'mud_brick':3},'forge':{'long_stick':5,'mud_brick':6},'wall':{'long_stick':9},'mud_wall':{'mud_brick':8},'frame':{'log':4,'long_stick':4,'rope':4},'roof':{'palm_leaf':16},'stand_stick':{'long_stick':3,'rope':3},'stand_log':{'long_stick':6,'rope':4},'stand_stone':{'stick':12,'rope':4}})
+REC.pop('mud_brick',None)
+BIOMES['ridge'].append('iron_ore')
+TRAPS={'trap','cage_trap','killer_trap','snare','fish_trap','rod_trap','prawn_trap'}
+RACKS={'stand_stick':({'stick','small_stick'},40),'stand_log':({'log'},10),'stand_stone':({'stone','small_stone'},40),'weapon_rack':(set(WEAPONS)|{'axe','stone_blade','bone_knife'},4)}
+FUNCTIONS={ 'bed':'安全睡眠','log_bed':'安全睡眠','roof':'遮雨','bamboo_shelter':'遮雨及睡眠','fire':'烹饪烧水','stone_ring':'扩展火堆','grill':'烹饪多份','dryer':'定时晾肉','smoker':'燃火熏肉','collector':'持续集水','filter':'过滤水','mud_filter':'过滤并储水','mud_shower':'雨水洗澡','mud_mixer':'制泥砖','charcoal_furnace':'制木炭','forge':'冶炼','plot':'种植','large_plot':'种植','pen':'养殖','trough':'储饲料','water_trough':'储饮水','beehive':'产蜜','chest':'储物','frame':'建筑支撑','wall':'营地防御','mud_wall':'强化防御',**{k:'定时捕获' for k in TRAPS},**{k:'分类储存' for k in RACKS}}
+# v0.5 husbandry
+FEED={'small_leaf_pile':10,'banana':10,'nut':5,'honey':12.5,'soursop':12.5,'monstera_fruit':25,'cassava':100/3,'water_lily':5,'brazil_nut':10,'coconut':10,'mushroom':5,'blue_mushroom':5,'yellow_mushroom':5,'orange_fruit':10,'crop':10,'heart_of_palm':10,'malanga':10}
+GEST={'capybara':72,'peccary':72,'tapir':96}
+BUILD['trough']={'stick':6,'rope':4,'plank':4}
+BIOMES['forest'].extend(['monstera_fruit','cassava','heart_of_palm','malanga']);BIOMES['river'].append('water_lily')
+for k in ('monstera_fruit','cassava','heart_of_palm','malanga','water_lily'):FOOD.setdefault(k,(15,0,0,0,48))
+# v0.6 cultivation: seed, box, output, yield, first growth hours, repeat hours
+CROPS={
+ 'banana':('banana_seed','large_plot','banana',5,72,36),
+ 'nut':('nut','large_plot','nut',2,72,36),
+ 'orange_fruit':('orange_seed','plot','orange_fruit',3,48,24),
+ 'soursop':('soursop_seed','large_plot','soursop',2,72,36),
+ 'monstera':('monstera_flower_dried','large_plot','monstera_fruit',1,72,48),
+ 'cassava':('cassava_root','large_plot','cassava',1,48,0),
+ 'malanga':('malanga','plot','malanga',1,48,0),
+ 'molineria':('molineria_flower_dried','plot','molineria',3,48,0),
+ 'tobacco':('tobacco_flower_dried','plot','tobacco',3,48,0),
+ 'lily':('lily_flower_dried','plot','lily_leaf',3,48,0),
+ 'herb':('herb_flower_dried','plot','herb_leaf',3,48,0),
+ 'psychotria':('psychotria_berry_dried','plot','psychotria_berry',3,48,0),
+ 'quassia':('quassia_flower_dried','large_plot','quassia_flower',2,72,0),
+ 'brazil_tree':('brazil_nut','large_plot','long_stick',2,96,0),
+ 'bamboo':('bamboo_stick','large_plot','long_bamboo',2,72,0)}
+SEEDS={'banana':('banana_seed',1),'orange_fruit':('orange_seed',1),'soursop':('soursop_seed',1),'cassava':('cassava_root',2),'molineria':('molineria_flower',1),'tobacco':('tobacco_flower',1),'lily_leaf':('lily_flower',1),'herb_leaf':('herb_flower',1)}
+DRY_SEEDS={k[0][:-6]:k[0] for k in CROPS.values() if k[0].endswith('_dried')}
+FERT={'animal_dung':10,'spoiled':8,'spoiled_banana':12,'spoiled_cassava':60,'spoiled_malanga':46,'spoiled_blue_mushroom':8,'spoiled_mushroom':8,'spoiled_yellow_mushroom':4,'spoiled_nut':6,'spoiled_brazil_nut':4,'spoiled_orange_fruit':6,'spoiled_soursop':8,'compost':50}
+BIOMES['forest'].extend(['monstera_flower','lily_leaf','herb_leaf','psychotria_berry','quassia_flower'])
+BUILD['composter']={'stick':12,'rope':4,'plank':4};FUNCTIONS['composter']='有机物堆肥'
+COMPOST={'spoiled_meat'}|set(FERT)|set(FOOD)|{'palm_leaf','banana_leaf','small_leaf_pile','bone','feather','tinder'}
+# v0.7: resource processing and local construction plots
+HARVEST={'log':{'stick':4,'plank':1},'long_stick':{'stick':2},'stick':{'small_stick':2},'long_bamboo':{'bamboo_stick':2},'big_stone':{'stone':3},'bone':{'needle':2},'charcoal':{'ash':1},'mud_brick':{'empty_mold':3},'palm_leaf':{'small_leaf_pile':1},'banana_leaf':{'small_leaf_pile':1},'green_coconut':{'coconut':1},'coconut':{'shell':2,'coconut_flesh':2},'brazil_nut':{'nut':1,'brazil_nut_shell':1},'brazil_nut_shell':{},'dry_leaf_bundle':{'tinder':1},'herb_leaf':{'fiber':1}}
+HARVEST.pop('brazil_nut_shell')
+HARVEST.update({'fish':{'fish_fillet':1,'fish_bone':2},'spoiled_meat':{'maggots':2},'dead_bird':{'raw_meat':1,'feather':3}})
+FOOD['fish_fillet']=(0,4,20,0,12)
+CARCASSES={'capybara':{'capybara_meat':4,'bone':5},'peccary':{'peccary_meat':3,'bone':4},'tapir':{'tapir_meat':6,'bone':4},'armadillo':{'raw_meat':2,'bone':2,'armadillo_shell':1},'jaguar':{'raw_meat':3,'bone':3},'anteater':{'raw_meat':2,'bone':2}}
+CHOP={'log':{'long_stick':2,'plank':1},'long_stick':{'stick':2},'stick':{'small_stick':2},'long_bamboo':{'bamboo_stick':2},'green_coconut':{'coconut':1}}
+VEGETATION={'small_tree':{'long_stick':2,'stick':2},'tree':{'log':2,'long_stick':2,'stick':2},'palm':{'palm_leaf':5,'tinder':1},'banana_tree':{'banana_leaf':4,'banana':2,'fiber':1},'bamboo_cluster':{'long_bamboo':4,'bamboo_stick':2},'bamboo_tree':{'bamboo_log':2,'long_bamboo':2},'bush':{'small_leaf_pile':3},'rock':{'big_stone':1,'stone':2}}
+for b in BIOMES.values():
+ for k in ('log','plank','long_stick','long_bamboo','bamboo_log','mud','palm_leaf','banana_leaf'):
+  while k in b:b.remove(k)
+ b.extend(['dry_leaf_bundle','bird_nest','wood_resin','green_coconut'])
+REC.pop('plank',None)
+REC.update({'stone_axe':{'stick':1,'stone':2,'rope':1},'bone_axe':{'stick':1,'bone':2,'rope':1},'obsidian_axe':{'stick':1,'obsidian':1,'rope':1},'coconut_bidon':{'green_coconut':1,'rope':1}})
+BUILD.update({'floating_frame':{'bamboo_log':3,'long_bamboo':3,'rope':9},'tri_floating_frame':{'bamboo_log':3,'long_bamboo':1,'rope':2},'treehouse_frame':{'log':12,'long_stick':24,'rope':12},'bamboo_treehouse_frame':{'bamboo_log':12,'long_bamboo':24,'rope':12},'tree_platform':{'log':4,'long_stick':8,'stick':4,'rope':8},'bamboo_tree_platform':{'bamboo_log':4,'long_bamboo':8,'bamboo_stick':4,'rope':9},'climbing_rope':{'rope':3},'footbridge':{'long_stick':6,'rope':4},'floor':{'long_stick':9},'ladder':{'long_stick':2,'stick':6,'rope':4}})
+FLOAT={'floating_frame','tri_floating_frame'};TREE={'treehouse_frame','bamboo_treehouse_frame','tree_platform','bamboo_tree_platform'};WATERBUILD={'fish_trap','rod_trap','prawn_trap'};SUPPORT=FLOAT|TREE|{'frame'};ATTACH={'wall','mud_wall','roof','floor','ladder','climbing_rope','footbridge'}
+FUNCTIONS.update({k:'水面建筑基础' for k in FLOAT});FUNCTIONS.update({k:'树上建筑基础' for k in TREE});FUNCTIONS.update({'climbing_rope':'攀爬树屋','footbridge':'连接两个树上平台','floor':'上层支撑','ladder':'楼层通行'})
+FOOD['coconut_flesh']=(3,5,0,0,48)
+W.update({'fiber':.2,'bird_nest':.2,'dry_leaf_bundle':.2,'green_coconut':1.0,'empty_mold':.5,'small_leaf_pile':.1})
+AXES={'axe','stone_axe','bone_axe','obsidian_axe'};TINDER={'tinder','dry_leaf_bundle','bird_nest','fiber'}
+# v0.8 inventory and storage
+HEAVY={'log':3,'bamboo_log':3,'long_stick':5,'long_bamboo':5,'palm_leaf':5,'banana_leaf':5,'big_stone':1,'green_coconut':1,'mud_brick':1,'mud':1}
+W.update({'log':5,'bamboo_log':5,'long_stick':1.5,'long_bamboo':1.2,'palm_leaf':.6,'banana_leaf':.6,'big_stone':3,'green_coconut':1.5,'mud_brick':3,'stick':.5,'small_stick':.2,'bamboo_stick':.4,'plank':.7,'rope':.4,'stone':1,'small_stone':1,'obsidian':1.2,'resin':.1,'bird_nest':.2,'tinder':.2,'fiber':.2,'small_leaf_pile':.2,'dry_leaf_bundle':.2,'charcoal':.4,'ash':.2,'iron_ore':1.4,'melted_iron':1,'brazil_nut':.3,'brazil_nut_shell':.2,'coconut':3.15,'bone':1.2,'bow':3,'bamboo_bow':2.5,'arrow':.3,'drill':.7,'torch':1.4,'banana':.5,'capybara_meat':2.5,'tapir_meat':2.8})
+# Unverified weights are explicit estimates, not wiki facts.
+VERIFIED_WEIGHT=set(W)-{'mud','water','dirty_water','axe','spear','raw_meat','cooked_meat','dried_meat'}
+W.update({'axe':2,'spear':4,'weak_spear':3,'stone_spear':4,'bone_spear':4,'bamboo_spear':2.1,'stone_blade':.5,'bone_knife':.8,'blowpipe':2,'dart':.1,'armor':1.5,'raw_meat':2,'cooked_meat':1.5,'dried_meat':1,'peccary_meat':2,'fish':.8,'fish_fillet':.5,'cooked_fish':.5,'nut':.1,'mushroom':.2,'blue_mushroom':.2,'yellow_mushroom':.2,'soursop':.5,'cassava':.6,'malanga':.5,'monstera_fruit':.5,'orange_fruit':.2,'honey':.2,'coconut_flesh':.3,'shell':.4,'bowl':.4,'feather':.05,'needle':.1,'fish_bone':.05,'bandage':.1,'tobacco_bandage':.1,'canned_food':.5})
+W.update({'stone_axe':1.5,'wood_resin':.1});VERIFIED_WEIGHT.update({'stone_axe','wood_resin','bamboo_spear','coconut_flesh','mushroom'})
+TOOLS=set(WEAPONS)|{'axe','stone_axe','bone_axe','obsidian_axe','blowpipe','fishing_rod','bamboo_fishing_rod','torch'}
+BLADES={'stone_blade','bone_knife'}; FIRETOOLS={'drill','plank','fire_bow','tribal_firestarter'}
+PICKS={'stone_pickaxe','metal_pickaxe'}
+REC.update({'stone_pickaxe':{'stick':1,'stone_blade':1,'rope':1},'stone_axe':{'small_stone':1,'stick':1},'four_pronged_spear':{'long_stick':1,'small_stick':2,'rope':1}})
+WEAPONS['four_pronged_spear']=(.48,35)
+TOOLS.update(PICKS|{'four_pronged_spear'})
+WEAPONS.update({'tribal_spear':(.78,100),'tribal_bow':(.82,100),'tribal_axe':(.72,100)})
+TOOLS.update({'tribal_spear','tribal_bow','tribal_axe'});AXES.add('tribal_axe')
+BOWS={'bow','bamboo_bow','tribal_bow'}
+DURABLE=TOOLS|BLADES|(FIRETOOLS-{'plank'})|{'armor'}
+ARMORS={'armor':.45,'leaf_armor':.25,'stick_armor':.45,'bamboo_armor':.55,'bone_armor':.7,'armadillo_armor':.85,'metal_armor':.95}
+LIMBS=('left_arm','right_arm','left_leg','right_leg')
+REC.update({'leaf_armor':{'banana_leaf':1,'rope':2},'stick_armor':{'banana_leaf':1,'stick':3,'rope':2},'bamboo_armor':{'banana_leaf':1,'bamboo_stick':3,'rope':2},'bone_armor':{'banana_leaf':1,'bone':3,'rope':2},'armadillo_armor':{'banana_leaf':1,'armadillo_shell':1,'rope':2},'metal_armor':{'banana_leaf':1,'metal_armor_cast':3,'rope':2},'metal_armor_cast':{'melted_iron':1,'empty_mold':1,'stick':1}})
+DURABLE.update(ARMORS)
+W.update({'leaf_armor':1.2,'stick_armor':2.2,'bamboo_armor':2.0,'bone_armor':3.0,'armadillo_armor':3.2,'metal_armor':4.0,'unsafe_water':.5})
+VERIFIED_WEIGHT.update(('leaf_armor','armadillo_armor'))
+WATERS=('water','unsafe_water','dirty_water')
+W.update({'tribal_spear':3.5,'tribal_bow':3,'tribal_axe':4})
+W.update({'stone_pickaxe':2.6,'metal_pickaxe':2.6,'four_pronged_spear':3.0})
+TOOL_USES={'刀具':'小树、灌木、叶片、椰子、动物采收、劈木','斧头':'树木、竹子、劈木、椰子、拆建筑','镐':'铁矿、低效率砍树','长矛及弓':'狩猎、防身、捕鱼、打椰子','小石头':'投掷打椰子','取火器':'点燃引火物','骨针及鱼骨':'皮下虫'}
+
+RACKS.update({'stand_stick':({'stick','bamboo_stick'},40),'stand_small_stick':({'small_stick'},50),'stand_log':({'log','bamboo_log'},20),'stand_long':({'long_stick','long_bamboo'},20),'stand_rope':({'rope'},30),'stand_leaf':({'palm_leaf','banana_leaf'},60),'stand_stone':({'stone','small_stone','bone','plank','charcoal','obsidian','iron_ore'},40),'stand_big':({'big_stone','green_coconut','mud_brick'},20),'weapon_rack':(TOOLS|BLADES,9),'shelf':(set(),9),'hanging_shelf':(set(),9)})
+BUILD.update({'stand_small_stick':{'stick':4,'rope':2},'stand_long':{'long_stick':4,'rope':2},'stand_rope':{'long_stick':4,'rope':4},'stand_leaf':{'long_stick':3,'rope':2},'stand_big':{'stick':18,'rope':6},'shelf':{'long_stick':10,'plank':3,'stick':6,'rope':6},'hanging_shelf':{'stick':6,'rope':4,'plank':2}})
+FUNCTIONS.update({k:'独立分类收纳' for k in RACKS})
+def hands():return s.setdefault('hands',{})
+def bagcount(i):return len(s['bag'].get(i,[]))
+def count(i):return bagcount(i)+len(hands().get(i,[]))
+def canbag(i,n=1):
+ if i in HEAVY:return False
+ if weight()+W.get(i,.2)*n>65:return False
+ if i in ('small_stick','rope') and bagcount(i)+n>10:return False
+ if i in ('stick','bamboo_stick') and bagcount('stick')+bagcount('bamboo_stick')+n>10:return False
+ for group,cap in ((TOOLS,4),(BLADES,1),(FIRETOOLS,4)):
+  if i in group and sum(bagcount(k) for k in group)+n>cap:return False
+ return True
+def canhold(i,n=1):return i in HEAVY and i!='mud' and not any(v for k,v in hands().items() if k!=i) and len(hands().get(i,[]))+n<=HEAVY[i]
+def receive(i,vals):
+ if i in HEAVY:
+  if not canhold(i,len(vals)):return False
+  hands().setdefault(i,[]).extend(vals)
+ else:
+  if not canbag(i,len(vals)):return False
+  s['bag'].setdefault(i,[]).extend(vals)
+ return True
+def source(i):return hands() if i in HEAVY else s['bag']
+def bins(c):return c.setdefault('storage_bins',{})
+def accepts(b,i):
+ if b=='chest':return i not in HEAVY and i not in TOOLS|BLADES
+ if b in ('shelf','hanging_shelf'):return i not in HEAVY and i not in TOOLS|BLADES|{'stick','small_stick','bamboo_stick','rope'}
+ return b in RACKS and i in RACKS[b][0]
+def room(b,stock,i,n):
+ if not accepts(b,i):return False
+ if b=='chest':return sum(W.get(k,.2)*len(v) for k,v in stock.items())+W.get(i,.2)*n<=50 and sum(map(len,stock.values()))+n<=100
+ if b=='stand_leaf':return len(stock.get(i,[]))+n<=30
+ if b=='stand_big':return sum(len(v)/{'big_stone':20,'green_coconut':50,'mud_brick':8}[k] for k,v in stock.items())+n/{'big_stone':20,'green_coconut':50,'mud_brick':8}[i]<=1.000001
+ return sum(map(len,stock.values()))+n<=RACKS[b][1]
+def migrate():
+ for k in HEAVY:
+  v=s['bag'].pop(k,[])
+  if v:ground().setdefault(k,[]).extend(v)
+ for z in s['camps'].values():
+  for k,v in z.pop('stock',{}).items():
+   if v:z.setdefault('ground',{}).setdefault(k,[]).extend(v)
+def local_sites():
+ c=camp()
+ if 'sites' not in c:
+  biome=cell(s['x'],s['y']);types=['empty','empty','small_tree','tree','bush','palm','banana_tree','rock','large_tree','giant_tree']
+  if biome=='river':types+=['water']*5+['empty']*2
+  if biome=='grove':types+=['bamboo_cluster','bamboo_tree','bamboo_cluster']*2
+  if biome=='ridge':types+=['rock']*3
+  c['sites']=[{'terrain':k,'buildings':[],'project':None} for k in types]
+  # legacy buildings retained on separate grandfathered plots, with no material changes
+  legacy=[k for k in BUILD if c.get(k)]
+  if legacy or c.get('projects'):
+   c['sites'].append({'terrain':'empty','buildings':legacy,'project':None,'legacy':True})
+  for k in c.get('projects',{}):c['sites'].append({'terrain':'empty','buildings':[],'project':k,'legacy':True})
+ return c['sites']
+def site_at(idx):
+ try:
+  n=int(idx);assert n>=0;return local_sites()[n]
+ except (ValueError,IndexError,AssertionError):die('地块编号无效，使用 sites')
+def placement(b,idx=None):
+ sites=local_sites()
+ def valid(q):
+  if any(q.get('objects',{}).values()):return False
+  if q.get('project'):return q['project']==b
+  bs=set(q['buildings']);terrain=q['terrain']
+  if b in bs and b not in ('plot','large_plot'):return False
+  if b in FLOAT:return terrain=='water' and not bs
+  if b in TREE:return terrain==('giant_tree' if 'treehouse' in b else 'large_tree') and not bs
+  if b in WATERBUILD:return terrain=='water' and not bs
+  if b in ATTACH:
+   if not bs&SUPPORT:return False
+   if b=='climbing_rope':return bool(bs&TREE)
+   if b=='footbridge':return bool(bs&TREE) and sum(bool(set(z['buildings'])&TREE) for z in sites)>=2
+   if b=='ladder':return 'floor' in bs
+   if b=='mud_wall':return 'wall' in bs
+   return True
+  if b in SUPPORT:return terrain=='empty' and not bs
+  if not bs:return terrain=='empty'
+  return bool(bs&SUPPORT) and 'floor' in bs and not any(x not in SUPPORT|ATTACH for x in bs)
+ if idx is not None:
+  q=site_at(idx)
+  if not valid(q):die('地块被占用、地形不符或缺少支撑/地板')
+  return q
+ q=next((z for z in sites if z.get('project')==b),None) or next((z for z in sites if valid(z)),None)
+ if q is None:die('没有适合的空地，使用 sites / clear / 建造支撑结构')
+ return q
+def finish_site(q,b):
+ q['project']=None;q['buildings'].append(b);q.pop('regrow',None);q.pop('regrow_at',None)
+def ground():return camp().setdefault('ground',{})
+def produce(items):
+ for k,n in items.items():
+  for _ in range(n):
+   if not add(k):ground().setdefault(k,[]).append(s['time']+FOOD[k][4] if k in FOOD else s['time']+12 if k=='small_leaf_pile' else -1)
+ print('获得/落地',items)
+# Negative values below -1 encode individual durability, not expiry.
+def encode_dur(d):return -1-max(1,min(100,int(d)))
+def decode_dur(v):return int(-v-1) if v < -1 else 100
+def durable_items():return {k:[decode_dur(v) for v in s['bag'].get(k,[])] for k in sorted(DURABLE) if has(k)}
+def migrate_durability():
+ old=s.pop('durability',{})
+ def convert(stock,legacy=False):
+  for k in DURABLE & stock.keys():
+   stock[k]=[encode_dur(old.get(k,WEAPONS.get(k,(0,35))[1]) if legacy else 100) if v==-1 else v for v in stock[k]]
+ convert(s['bag'],True)
+ for camp_data in s['camps'].values():
+  convert(camp_data.get('ground',{}))
+  for stock in camp_data.get('storage_bins',{}).values():convert(stock)
+  for site in camp_data.get('sites',[]):convert(site.get('objects',{}))
+ s.setdefault('craft_count',0);s.setdefault('craft_types',{})
+def craft_quality(k):
+ base=min(55,WEAPONS.get(k,(0,30))[1])
+ return min(100,base+s['craft_count']//3+3*s['craft_types'].get(k,0))
+def wear(k,cost):
+ vals=s['bag'].get(k,[])
+ if not vals:die('缺少工具 '+k)
+ idx=max(range(len(vals)),key=lambda j:decode_dur(vals[j]))
+ d=decode_dur(vals[idx])-cost
+ if d<=0:vals.pop(idx);print('工具损坏',k)
+ else:vals[idx]=encode_dur(d);print('使用',k,'剩余耐久',d)
+ return d
+def tool_use(groups,preferred=None):
+ choices={k:cost for group,cost in groups for k in group if has(k)}
+ if preferred and preferred not in choices:die('指定工具不适用或未持有')
+ if not choices:die('需要适用工具: '+str(sorted({k for group,_ in groups for k in group})))
+ tool=preferred or min(choices,key=lambda k:(choices[k],k))
+ wear(tool,choices[tool])
+ return tool
+
+def axe_use():return tool_use([(AXES,5)])
+def tinder_take(name):
+ if name not in TINDER:die('指定引火物: '+str(sorted(TINDER)))
+ take(name)
+
+def plots(c):
+ if 'plots' not in c:
+  c['plots']=[{'box':b,'crop':None,'soil':0,'fert':0,'growth':0,'repeat':False,'tilled':True} for b in ('plot','large_plot') if c.get(b)]
+  if c.get('planted') and c['plots']:
+   q=next((q for q in c['plots'] if q['box']=='large_plot'),c['plots'][0]);q.update(crop='banana',soil=c.get('soil',0),fert=100 if c.get('fertilized') else 0,growth=c.get('growth',0)*1.5)
+  for k in ('planted','soil','fertilized','growth','ripe'):c.pop(k,None)
+ return c['plots']
+def new_plot(c,b):
+ plots(c).append({'box':b,'crop':None,'soil':0,'fert':0,'growth':0,'repeat':False,'tilled':True});c[b]=True
+def farm_tick(c,h):
+ for q in plots(c):
+  if not c.get(q['box']):continue
+  dt=h
+  if s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):q['soil']=min(100,q['soil']+10*h)
+  wet=min(dt,q['soil']/2);q['soil']=max(0,q['soil']-2*dt)
+  if q['crop']:
+   spec=CROPS[q['crop']];goal=spec[5] if q['repeat'] else spec[4]
+   boost=min(wet,q['fert']/1.5);actual=min(wet,max(0,goal-q['growth']))
+   q['growth']=min(goal,q['growth']+actual+.5*min(boost,actual));q['fert']=max(0,q['fert']-1.5*min(boost,actual))
+ if c.get('composter') and c.get('compost_stock',0)>=100:c['compost_left']=max(0,c.get('compost_left',24)-h)
+def getplot(c,idx):
+ try:
+  n=int(idx);q=plots(c)[n];assert n>=0 and c.get(q['box']);return q
+ except (ValueError,IndexError,AssertionError):die('无此种植箱，先用 plots 查询编号')
+
+def animal_tick(c,h):
+ animals=c.get('animals',[])
+ while h>1e-8:
+  dt=min(1,h);h-=dt
+  if c.get('water_trough') and s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):c['troughwater']=min(100,c.get('troughwater',0)+dt*10)
+  if animals:c['dung']=c.get('dung',0)+dt*.1*len(animals)
+  newborn=[]
+  for z in animals:
+   z['age']+=dt;z['food']=max(0,z['food']-dt*1.2);z['water']=max(0,z['water']-dt*1.5)
+   for stat,stock,facility in [('food','feedstock','trough'),('water','troughwater','water_trough')]:
+    if c.get(facility):
+     q=min(100-z[stat],c.get(stock,0));z[stat]+=q;c[stock]=c.get(stock,0)-q
+   z['sick']=c.get('dung',0)>=8 or (z.get('sick',False) and c.get('dung',0)>0)
+   healthy=min(z['food'],z['water'])>30 and not z['sick']
+   z['trust']=max(0,min(100,z['trust']+dt*(.5 if healthy else -1)))
+   if z.get('pregnant',0)>0:
+    z['pregnant']=max(0,z['pregnant']-dt)
+    if z['pregnant']==0 and min(z['food'],z['water'])>0:
+     newborn.append({'species':z['species'],'sex':rng().choice(['M','F']),'food':90,'water':90,'trust':50,'age':0});print('动物产仔:',z['species'])
+   elif healthy and z['sex']=='F' and z['species'] in GEST and z['age']>=48 and z['trust']>=95 and len(animals)+sum(q.get('pregnant',0)>0 for q in animals)<6 and any(q['species']==z['species'] and q['sex']=='M' and q['age']>=48 and q['trust']>=95 and max(q['trust'],z['trust'])>=100 and min(q['food'],q['water'])>30 and not q.get('sick') for q in animals):
+    z['pregnant']=GEST[z['species']];print('动物怀孕:',z['species'])
+  animals=[z for z in animals if min(z['food'],z['water'])>0]+newborn
+ c['animals']=animals
+def discover():
+ loc=POI.get((s['x'],s['y']))
+ if loc:
+  new=set(loc[1])-set(s.setdefault('unlocked',[]));s['unlocked']=sorted(set(s['unlocked'])|new)
+  if new:print('发现',loc[0],'解锁',', '.join(sorted(new)))
+def die(msg): print(msg); raise SystemExit(1)
+def save():
+ path.parent.mkdir(parents=True,exist_ok=True); tmp=path.with_suffix('.tmp'); tmp.write_text(json.dumps(s,ensure_ascii=False)); os.replace(tmp,path)
+def rng(): return random.Random(f"{s['seed']}:{s['turn']}")
+def cell(x,y): return random.Random(f"{s['seed']}:{x}:{y}").choice(list(BIOMES)) if (x,y)!=(46,26) else 'forest'
+def key():return f"{s['x']},{s['y']}"
+def camp():return s['camps'].setdefault(key(),{})
+def add(i,n=1):
+ return receive(i,[s['time']+FOOD[i][4] if i in FOOD else s['time']+12 if i=='small_leaf_pile' else encode_dur(100) if i in DURABLE else -1]*n)
+def has(i,n=1):return count(i)>=n
+def take(i,n=1):
+ if not has(i,n):die('缺少 '+i)
+ del source(i)[i][:n]
+def weight():return sum(W.get(i,.2)*len(v) for i,v in s['bag'].items())+sum(W.get(v['item'],.2) for v in s.get('equipped_armor',{}).values())
+def armor_hit(limb,kind,damage):
+ piece=s.setdefault('equipped_armor',{}).get(limb)
+ if piece and kind in ('bleed','rash'):
+  protection=ARMORS[piece['item']];piece['durability']-=max(1,math.ceil(damage*protection*2))
+  blocked=rng().random()<protection
+  print('护甲',limb,piece['item'],'耐久',max(0,piece['durability']),'阻挡伤口' if blocked else '未完全阻挡')
+  if piece['durability']<=0:del s['equipped_armor'][limb];print('护甲损坏')
+  if blocked:return
+  damage*=1-protection
+ s['wounds'].append({'limb':limb,'type':kind});s['stats']['health']-=damage
+
+def water_quality():
+ if cell(s['x'],s['y'])!='river':return None
+ return 'dirty_water' if random.Random(f"{s['seed']}:{key()}:water").random()<.65 else 'unsafe_water'
+def water_infection(k):
+ if k=='dirty_water':s['parasites']+=2
+ elif k=='unsafe_water' and rng().random()<.45:s['parasites']+=1
+
+def pay(d):
+ if not all(has(i,n) for i,n in d.items()):die('材料不足 '+str(d))
+ for i,n in d.items():take(i,n)
+def status():
+ print('难度:',s.get('difficulty','welcome'));print(f"第{int(s['time']//24)+1}天 {int(s['time']%24):02d}:{int(s['time']%1*60):02d} | {s['weather']} | {key()} {cell(s['x'],s['y'])}")
+ print(' '.join(f'{k}:{round(v)}' for k,v in s['stats'].items()),f"负重:{weight():.1f}/50 | 异常:{len(s['wounds'])} | 寄生虫:{s['parasites']} | 发热:{s['fever']:.1f} | 污垢:{s['dirt']}")
+ print('手持:',{k:len(v) for k,v in hands().items() if v},'泥巴:',bool(s.get('carried_mud')))
+ print('营地:',{k:v for k,v in camp().items() if k not in ('stock','sites','ground','storage_bins')},'| 行动: help / look / gather / move / craft / build / eat / drink / sleep / inspect')
+DIFFICULTIES={
+ 'tourist':dict(nutrition=0,sanity=False,tribes=False,predators=False,environment=False,permadeath=False),
+ 'walk':dict(nutrition=.5,sanity=False,tribes=False,predators=False,environment=True,permadeath=False),
+ 'welcome':dict(nutrition=1,sanity=True,tribes=True,predators=True,environment=True,permadeath=False),
+ 'king':dict(nutrition=1.5,sanity=True,tribes=True,predators=True,environment=True,permadeath=False),
+ 'green_hell':dict(nutrition=1.5,sanity=True,tribes=True,predators=True,environment=True,permadeath=True)}
+def difficulty():return s.get('difficulty_settings',DIFFICULTIES['welcome'])
+SANITY_DRAIN={'leech':1,'worm':2,'rash':.75,'infection':.5}
+SANITY_FOOD={'cooked_meat':5,'cooked_fish':5,'dried_meat':3,'honey':5,'canned_food':2,'raw_meat':-5,'capybara_meat':-5,'tapir_meat':-5,'peccary_meat':-5,'fish':-3,'fish_fillet':-3,'spoiled':-5}
+def exposure(hours):
+ if not difficulty()['environment']:return
+ biome=cell(s['x'],s['y']);rain=s['weather']!='晴'
+ rate={'forest':.12,'grove':.10,'river':.22,'ridge':.035}[biome]*(1.5 if rain else 1)
+ rr=random.Random(f"{s['seed']}:{s['turn']}:leeches")
+ if rr.random()<1-math.exp(-rate*hours):
+  limb=rr.choice(LIMBS);n=rr.randint(1,3)
+  s['wounds'].extend({'limb':limb,'type':'leech'} for _ in range(n));print('皮肤有异样，请检查四肢。')
+def tick(h,effort=1):
+ if s['weather'] in ('雨','暴雨') and not (camp().get('roof') or camp().get('bamboo_shelter')):s['dirt']=max(0,s['dirt']-h*(1 if s['weather']=='雨' else 2))
+ t=s['stats']; s['time']+=h;s['turn']+=1
+ for k,r in [('carb',1.5),('fat',.8),('protein',1),('water',2.4)]:t[k]-=difficulty()['nutrition']*h*r*(.7+.3*effort+(s['parasites']*.18 if k!='water' else 0))
+ t['energy']-=h*1.8*effort+s['fever']*h*.2
+ s['awake_hours']=s.get('awake_hours',0)+(0 if a.action=='sleep' else h)
+ if s['awake_hours']>=24:s['insomnia']=min(5,1+int((s['awake_hours']-24)//8))
+ loss=h*(.2+sum(SANITY_DRAIN.get(w['type'],0) for w in s['wounds'])+.5*s['parasites']+.5*s.get('insomnia',0))*(1.5 if s.get('difficulty') in ('king','green_hell') else 1)
+ t['sanity']-=loss
+ t['energy']-=h*.5*s.get('insomnia',0)
+ if a.action not in ('move','hunt','fish','gather','fight','flee','swim'):
+  t['sanity']+=max(0,min(h,camp().get('fire_until',0)-(s['time']-h)))*1.5
+ if difficulty()['sanity'] and t['sanity']<40:print('似乎听见远处有人低语。')
+ if difficulty()['sanity'] and t['sanity']<20 and not s['enemy'] and a.action not in ('fight','flee','sleep'):
+  rr=random.Random(f"{s['seed']}:{s['turn']}:hallucination")
+  if rr.random()<1-math.exp(-h*(.8 if t['sanity']<=0 else .25)):
+   s['enemy']='phantom';print('一个人影突然逼近！必须 fight 或 flee。')
+ if difficulty()['sanity'] and t['sanity']<=0:print('视野昏暗，难以分辨真实与幻象。')
+ if not difficulty()['sanity']:t['sanity']=100
+ if not difficulty()['environment']:s['wounds']=[];s['parasites']=0;s['fever']=0;t['health']=100;t['energy']=100
+ if not difficulty()['nutrition']:t.update(dict.fromkeys(('carb','fat','protein','water'),100))
+ for w in s['wounds']:
+  t['health']-=h*({'bleed':2,'venom':3,'infection':2,'worm':.5,'leech':0}.get(w['type'],0));
+  if w['type']=='bleed' and s['dirt']>=3 and rng().random()<.15*h:w['type']='infection'
+ s['fever']=max(0,s['fever']-h*.08)
+ for k in t:t[k]=max(0,min(100,t[k]))
+ cap=sum(t[k] for k in ('carb','fat','protein','water'))/4
+ if t['water']==0:t['health']-=h*3
+ else:t['health']+=h*.3
+ t['health']=max(0,min(cap,t['health']))
+ if t['energy']<=0:t['energy']=25;s['time']+=3;s['awake_hours']=0;s['dirt']=min(5,s['dirt']+2);s['wounds'].append({'limb':rng().choice(LIMBS),'type':'worm'});print('昏倒，醒来发现异常。')
+ if int(s['time']//6)!=int((s['time']-h)//6):s['weather']=rng().choice(['晴','晴','雨','暴雨'] if int(s['time']//24)%20<12 else ['晴','晴','晴','雨'])
+ for c in s['camps'].values():
+  for q in c.get('sites',[]):
+   if q.get('regrow') and not q['buildings'] and not q.get('project') and s['time']>=q['regrow_at']:
+    q['terrain']=q.pop('regrow');q.pop('regrow_at')
+  if s['time']-h<c.get('fire_until',0)<=s['time']:c['embers']=True;c['fire_until']=0
+  if c.get('fire_until',0)>s['time'] and s['weather'] in ('雨','暴雨') and not (c.get('roof') or c.get('bamboo_shelter')):c['fire_until']=0;c['embers']=True
+  if c.get('collector'):c['rain']=min(8,c.get('rain',0)+h*(1 if s['weather']!='晴' else .15))
+  if c.get('mud_shower') and s['weather']!='晴':c['shower']=min(100,c.get('shower',0)+h*10)
+  if c.get('mud_mixer') and s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):c['mixwater']=min(160,c.get('mixwater',0)+h*20)
+  if c.get('mud_filter') and s['weather']!='晴':c['cleanwater']=min(8,c.get('cleanwater',0)+h*.5)
+  for k,v in list(c.get('ground',{}).items()):
+   expired=sum(0<=x<=s['time'] for x in v);c['ground'][k]=[x for x in v if x<0 or x>s['time']]
+   if expired:c['ground'].setdefault('dry_leaf_bundle' if k=='small_leaf_pile' else 'spoiled',[]).extend([-1]*expired)
+  for b,stock in c.get('storage_bins',{}).items():
+   for k,v in list(stock.items()):
+    expired=sum(0<=x<=s['time'] for x in v);stock[k]=[x for x in v if x<0 or x>s['time']]
+    if expired:stock.setdefault('spoiled',[]).extend([-1]*expired)
+  for job in c.get('jobs',[]):
+   if job['kind']=='dry' and s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):continue
+   if job['kind']=='smoke' and c.get('fire_until',0)<s['time']:continue
+   job['left']=max(0,job['left']-h)
+  for trap in TRAPS:
+   if c.get(trap) and trap in c.get('armed',{}) and s['time']>=c['armed'][trap]:c.setdefault('ready_traps',{})[trap]=True
+  farm_tick(c,h)
+  animal_tick(c,h)
+  if c.get('queen'):c['honey']=min(5,c.get('honey',0)+h/4)
+ for i in list(s['bag']):
+  expired=[v for v in s['bag'][i] if v>=0 and v<=s['time']];s['bag'][i]=[v for v in s['bag'][i] if v not in expired]
+  if expired:
+   spoiled='dry_leaf_bundle' if i=='small_leaf_pile' else 'spoiled_'+i if 'spoiled_'+i in FERT else ('spoiled_meat' if 'meat' in i or 'fish' in i else 'spoiled')
+   s['bag'].setdefault(spoiled,[]).extend([-1]*len(expired));print(i,'干燥' if i=='small_leaf_pile' else '腐坏',len(expired))
+ if t['health']<=0:s['dead']=True;print('死亡，存档终结。')
+def hazard():
+ r=rng();p=r.random();d=difficulty()
+ if .07<=p<.10 and d['environment']:s['wounds'].append({'limb':r.choice(LIMBS[2:]),'type':'venom'});s['fever']+=3;print('遭遇'+r.choice(['蛇','蜘蛛'])+'，腿部毒伤。')
+ elif .10<=p<(.19 if s.get('difficulty') in ('king','green_hell') else .16):
+  enemies=(['jaguar','anteater'] if d['predators'] else [])+(['native'] if d['tribes'] else [])
+  if enemies:s['enemy']=r.choice(enemies);print('遭遇',s['enemy'],'必须 fight 或 flee。')
+if a.action=='difficulties':print(DIFFICULTIES);print('custom nutrition=0/.5/1/1.5 sanity=0/1 tribes=0/1 predators=0/1 environment=0/1 permadeath=0/1');raise SystemExit
+if a.action=='new':
+ if path.exists():die('存档已存在，请换 --save')
+ mode=a.args[0] if a.args else 'welcome'
+ if mode not in (*DIFFICULTIES,'custom'):die('未知难度，使用 difficulties')
+ settings=dict(DIFFICULTIES.get(mode,DIFFICULTIES['welcome']))
+ if mode=='custom':
+  for arg in a.args[1:]:
+   k,sep,v=arg.partition('=')
+   if not sep or k not in settings or v not in (('0','.5','0.5','1','1.5') if k=='nutrition' else ('0','1')):die('无效自定义设置 '+arg)
+   settings[k]=float(v) if k=='nutrition' else v=='1'
+ elif len(a.args)>1:die('预设难度不接受额外设置')
+ s={'difficulty':mode,'difficulty_settings':settings,'seed':random.SystemRandom().randrange(2**63),'turn':0,'time':8.,'x':46,'y':26,'weather':'晴','stats':dict.fromkeys(['health','carb','fat','protein','water','energy','sanity'],85.),'bag':{},'camps':{},'wounds':[],'parasites':0,'fever':0,'dirt':0,'seen':['46,26'],'used':{},'dead':False,'enemy':None};s['stats']['health']=85;s['stats']['sanity']=100;
+ if not settings['nutrition']:s['stats'].update(dict.fromkeys(('carb','fat','protein','water','health'),100))
+ if not settings['sanity']:s['stats']['sanity']=100
+ discover();save();status();raise SystemExit
+if not path.exists():die('先 new')
+s=json.loads(path.read_text());cmd=a.action;args=a.args;t=s['stats'];c=camp();r=rng();i=args[0] if args else ''
+s.setdefault('difficulty','welcome');s.setdefault('difficulty_settings',dict(DIFFICULTIES['welcome']));
+if cmd=='difficulty':print(s['difficulty'],difficulty());raise SystemExit
+if cmd=='recover':
+ if difficulty()['permadeath']:die('永久死亡模式禁止恢复')
+ if not s['dead']:die('尚未死亡')
+ if not s.get('checkpoint'):die('没有休息检查点')
+ s=s['checkpoint'];s['checkpoint']={k:v for k,v in s.items() if k!='checkpoint'};save();status();raise SystemExit
+s.setdefault('unlocked',sorted({b for xy,(_,bs) in POI.items() if f'{xy[0]},{xy[1]}' in s['seen'] for b in bs}));migrate();migrate_durability()
+if cmd=='armor':print('护甲配方及防护概率（文字版）',{k:(REC[k],v) for k,v in ARMORS.items()});print('四肢装备',s.get('equipped_armor',{}),'可装备部位',LIMBS);raise SystemExit
+if cmd=='water_quality':print('当地水源',water_quality(),'水质: 清洁 water / 不卫生 unsafe_water / 污水 dirty_water');raise SystemExit
+if cmd=='tool_uses':print(TOOL_USES);print('持有工具耐久:',durable_items());raise SystemExit
+if cmd=='skills':print('制作总次数',s['craft_count'],'各物品制作次数',s['craft_types']);print('下次制作耐久',{k:craft_quality(k) for k in sorted(DURABLE & REC.keys())});raise SystemExit
+if cmd=='storage':
+ print({b:{k:len(v) for k,v in stock.items() if v} for b,stock in bins(c).items()});print('可用设施:',[b for b in ['chest',*RACKS] if c.get(b)]);raise SystemExit
+if cmd=='carry_rules':print(HEAVY);print('架容量', {b:(sorted(types),cap) for b,(types,cap) in RACKS.items()});raise SystemExit
+if cmd=='sites':
+ print(list(enumerate(local_sites())));raise SystemExit
+if cmd=='ground':
+ print({k:len(v) for k,v in ground().items() if v},'动物尸体:',c.get('carcasses',[]));raise SystemExit
+if cmd=='harvestables':print('分解',HARVEST,'斧砍',CHOP,'植被',VEGETATION);raise SystemExit
+if cmd=='building':
+ print(FUNCTIONS.get(i),BUILD.get(i), '已建',bool(c.get(i)));raise SystemExit
+if cmd=='item':
+ print(i,'手持上限',HEAVY.get(i),'重量来源','图鉴' if i in VERIFIED_WEIGHT else '估算','重量',W.get(i,.2),'食物属性',FOOD.get(i),'合成',REC.get(i),'建造',BUILD.get(i),'武器属性',WEAPONS.get(i));raise SystemExit
+if cmd=='blueprints':
+ print({b:d for b,d in BUILD.items() if (b not in LOCKED or b in s['unlocked']) and (b!='mud_mixer' or s.get('mud_discovered') or has('mud') or c.get('mud_mixer'))});raise SystemExit
+if cmd=='locations':
+ print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
+if cmd=='help':print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
+if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
+if cmd=='animal_food':print(FEED);raise SystemExit
+if cmd=='animals':print(list(enumerate(c.get('animals',[]))));raise SystemExit
+if cmd=='status':status();raise SystemExit
+if cmd=='bag':print({k:len(v) for k,v in s['bag'].items() if v});print('逐件耐久',durable_items());raise SystemExit
+if cmd=='map':print('已探索:',s['seen']);raise SystemExit
+if cmd=='recipes':print('制作',REC,'建造',BUILD);raise SystemExit
+if cmd=='inspect':print(list(enumerate(s['wounds'])));raise SystemExit
+if cmd=='hygiene':print('脏污',round(s['dirt'],2),'/5；水蛭',sum(w['type']=='leech' for w in s['wounds']),'；失眠',s.get('insomnia',0),'；理智',round(t['sanity'],1),'；持续清醒',round(s.get('awake_hours',0),1),'小时');print('理智每小时疾病损耗',SANITY_DRAIN,'寄生虫每个0.5；低于40幻听，低于20可能幻象，0风险增大。');raise SystemExit
+if cmd=='look':print('可寻找:',BIOMES[cell(s['x'],s['y'])]);print('地块:',[(j,q['terrain'],q['buildings'],q.get('project'),{k:len(v) for k,v in q.get('objects',{}).items() if v}) for j,q in enumerate(local_sites())]);status();raise SystemExit
+if s['dead']:die('已死亡')
+if s['enemy'] and cmd not in ('fight','flee'):die('先处理威胁')
+if any(hands().values()) and cmd not in ('pickup','drop','stash','retrieve','move','build','craft','harvest','chop','gather','bricks','flee','fight'):die('双手搬运中，先放下材料')
+if s.get('carried_mud') and cmd not in ('deposit_mud','drop_mud','move','flee','fight'):die('手持泥巴，先放入搅拌器或 drop_mud')
+h=.5
+if cmd=='equip_armor':
+ limb=args[1] if len(args)>1 else ''
+ if i not in ARMORS or limb not in LIMBS or not has(i):die('需要护甲及有效四肢部位')
+ eq=s.setdefault('equipped_armor',{})
+ if limb in eq:die('先卸下旧护甲')
+ vals=s['bag'][i];idx=max(range(len(vals)),key=lambda j:decode_dur(vals[j]));eq[limb]={'item':i,'durability':decode_dur(vals.pop(idx))};h=.1
+elif cmd=='unequip_armor':
+ eq=s.setdefault('equipped_armor',{})
+ if i not in eq:die('该部位无护甲')
+ piece=eq.pop(i)
+ if not receive(piece['item'],[encode_dur(piece['durability'])]):die('背包无空间')
+ h=.1
+elif cmd=='pickup':
+ v=(site_at(args[1]).get('objects',{}) if len(args)>1 and args[1]!='ground' else ground()).get(i,[])
+ if not v:die('地面没有此物')
+ n=int(args[2]) if len(args)>2 else 1
+ if n<1 or n>len(v) or not receive(i,v[:n]):die('数量不足或背包/双手已满')
+ del v[:n];h=.1
+ if i=='mud_brick':s['dirt']=min(5,s['dirt']+n*.5)
+elif cmd=='clear':
+ q=site_at(i);kind=q['terrain']
+ if q['buildings'] or q.get('project') or kind not in VEGETATION:die('不能清理此地块')
+ if kind!='rock':
+  options=[(AXES,5),(PICKS,12)]
+  if kind in ('small_tree','bush','palm','banana_tree','bamboo_cluster'):options.append((BLADES,3 if kind in ('bush','palm','banana_tree') else 8))
+  tool_use(options,args[1] if len(args)>1 else None)
+ q['terrain']='empty';q['regrow']=kind;q['regrow_at']=s['time']+72;produce(VEGETATION[kind]);h=1
+elif cmd=='butcher':
+ bodies=c.get('carcasses',[]);z=next((z for z in bodies if z['species']==i),None)
+ if not z:die('地面无此动物尸体')
+ tool_use([(BLADES,4)],args[1] if len(args)>1 else None)
+ bodies.remove(z);produce(CARCASSES[i] if s['time']<z['expires'] else {'bone':2,'maggots':2});s['dirt']=min(5,s['dirt']+2);h=.5
+elif cmd=='chop' or (cmd=='harvest' and i in HARVEST):
+ table=CHOP if cmd=='chop' else HARVEST
+ if i not in table or not has(i):die('缺少可加工物品')
+ if cmd=='chop':tool_use([(AXES,5),(BLADES,7),(PICKS,12)],args[1] if len(args)>1 else None)
+ take(i);produce(table[i]);h=.25
+elif cmd=='knock_coconut':
+ if not any(q['terrain']=='palm' for q in local_sites()):die('没有棕榈树')
+ if s['time']-s['used'].get(key()+'palm_coconut',-100)<8:die('树上椰子尚未刷新')
+ if i in ('stone','small_stone'):take(i)
+ elif i in BOWS:
+  if not has('arrow') or not has(i):die('需要弓箭')
+  take('arrow');tool_use([({i},2)],i)
+ elif i in WEAPONS and 'spear' in i:tool_use([({i},3)],i)
+ else:die('使用 knock_coconut stone / small_stone / 弓 / 矛的英文名称')
+ s['used'][key()+'palm_coconut']=s['time'];produce({'green_coconut':2});h=.25
+elif cmd=='demolish':
+ q=site_at(i);b=args[1] if len(args)>1 else ''
+ if b not in q['buildings']:die('指定地块没有此建筑')
+ if b not in SUPPORT|ATTACH:die('暂仅支持拆除结构件，功能设施需等待库存迁移支持')
+ if b in SUPPORT and len(q['buildings'])>1:die('先拆附属建筑')
+ tool_use([(AXES,8)],args[2] if len(args)>2 else None)
+ q['buildings'].remove(b)
+ if not any(b in z['buildings'] for z in local_sites()):c.pop(b,None)
+ h=.5
+elif cmd=='take_mud':
+ if cell(s['x'],s['y'])!='river':die('需要河岸')
+ if s.get('carried_mud'):die('一次只能手持一份泥巴')
+ s['carried_mud']=True;s['mud_discovered']=True
+ s['dirt']=min(5,s['dirt']+1);h=.25
+elif cmd=='deposit_mud':
+ if not s.get('carried_mud') or not c.get('mud_mixer') or c.get('mixmud',0)>=2:die('需要手持泥巴及未满的搅拌器')
+ c['mixmud']=c.get('mixmud',0)+1;s['carried_mud']=False;h=.1
+elif cmd=='drop_mud':
+ if not s.get('carried_mud'):die('没有手持泥巴')
+ s['carried_mud']=False;h=.1
+elif cmd=='extinguish':
+ if i=='torch':
+  if s.get('torch_until',0)<=s['time']:die('火把未点燃')
+  s['torch_until']=0
+ else:
+  if c.get('fire_until',0)<=s['time']:die('火堆未点燃')
+  water=i or 'dirty_water'
+  if water not in WATERS:die('需要水')
+  take(water);c['fire_until']=0;c['embers']=True
+ h=.1
+elif cmd=='fire' and i=='remains':
+ if not c.get('embers') or c.get('fire_until',0)>s['time']:die('没有可收集的火堆余烬')
+ c['embers']=False;produce({'ash':1,'charcoal':2});h=.1
+elif cmd in ('climb','cross','descend'):
+ if cmd=='descend':
+  if 'elevated' not in c:die('不在高处')
+  c.pop('elevated')
+ else:
+  q=site_at(i);bs=set(q['buildings'])
+  if cmd=='climb' and not (bs&TREE and 'climbing_rope' in bs or 'ladder' in bs):die('需要完成攀爬设施')
+  if cmd=='cross' and ('elevated' not in c or not bs&TREE or not ('footbridge' in bs or 'footbridge' in site_at(c['elevated'])['buildings'])):die('需要连接桥')
+  c['elevated']=int(i)
+ h=.2
+elif cmd=='fuel':
+ if c.get('fire_until',0)<=s['time']:die('火未点燃')
+ if i not in ('stick','small_stick','charcoal','feather','rope','plank','bamboo_stick','dry_leaf_bundle','bird_nest','fiber'):die('不是燃料')
+ take(i);c['fire_until']+=4 if i=='charcoal' else 1
+elif cmd=='filter_water':
+ if not (c.get('filter') or c.get('mud_filter')):die('需要净水器')
+ quality=i or next((k for k in WATERS[1:] if has(k)),'dirty_water')
+ if quality not in WATERS[1:]:die('指定待净化水')
+ if c.get('mud_filter'):
+  if c.get('cleanwater',0)>=8:die('储水已满')
+  take(quality);c['cleanwater']=min(8,c.get('cleanwater',0)+1)
+ else:
+  if not has('bowl'):die('需要接水容器')
+  take(quality);add('water')
+elif cmd=='draw_water':
+ source='cleanwater' if i=='mud_filter' else 'rain'
+ if not has('bowl') or c.get(source,0)<1:die('需要容器及足够水')
+ if not add('water'):die('背包满')
+ c[source]-=1
+elif cmd=='shower':
+ if not c.get('mud_shower') or c.get('shower',0)<10:die('淋浴水不足')
+ c['shower']-=10;s['dirt']=0
+elif cmd=='mixwater':
+ if not c.get('mud_mixer'):die('需要搅拌器')
+ if i not in WATERS:die('指定水')
+ take(i);c['mixwater']=min(160,c.get('mixwater',0)+25)
+elif cmd=='mix':
+ if not c.get('mud_mixer') or c.get('mixwater',0)<160 or c.get('bricks',0):die('需要空搅拌器及160水')
+ need=max(0,2-c.get('mixmud',0));pay({'mud':need,'ash':1} if need else {'ash':1});c['mixmud']=0;c['mixwater']=0;c['bricks']=6;s['dirt']=min(5,s['dirt']+2)
+elif cmd=='bricks':
+ if not c.get('bricks'):die('无泥砖')
+ if not add('mud_brick'):die('双手已满')
+ c['bricks']-=1;s['dirt']=min(5,s['dirt']+.5)
+elif cmd in ('smoke','start_dry','charcoal','smelt'):
+ kind={'smoke':'smoke','start_dry':'dry','charcoal':'charcoal','smelt':'smelt'}[cmd];building={'smoke':'smoker','dry':'dryer','charcoal':'charcoal_furnace','smelt':'forge'}[kind]
+ if not c.get(building):die('缺少 '+building)
+ jobs=c.setdefault('jobs',[])
+ if sum(j['kind']==kind for j in jobs)>= (4 if kind in ('dry','smoke') else 1):die('设施已满')
+ if kind=='smoke' and c.get('fire_until',0)<=s['time']:die('需要火')
+ if kind in ('dry','smoke'):
+  if i not in ('raw_meat','capybara_meat','tapir_meat','peccary_meat'):die('需要生肉')
+  take(i)
+ elif kind=='charcoal':pay({'stick':8,'tinder':1})
+ else:pay({'iron_ore':1,'charcoal':3})
+ jobs.append({'kind':kind,'left':{'dry':24,'smoke':8,'charcoal':12,'smelt':6}[kind]})
+elif cmd=='collect_job':
+ jobs=c.get('jobs',[]);job=next((j for j in jobs if j['kind']==i and j['left']<=0),None)
+ if not job:die('尚未完成')
+ out,n={'dry':('dried_meat',1),'smoke':('dried_meat',1),'charcoal':('charcoal',5),'smelt':('melted_iron',1)}[i]
+ if not add(out,n):die('背包满')
+ if i=='charcoal':add('ash')
+ jobs.remove(job)
+elif cmd=='arm_trap':
+ if i not in TRAPS or not c.get(i):die('无此陷阱')
+ if i in ('fish_trap','rod_trap','prawn_trap') and cell(s['x'],s['y'])!='river':die('需要水域')
+ if i in c.get('armed',{}):die('已设置')
+ if i in ('cage_trap','snare','rod_trap'):take(args[1] if len(args)>1 and args[1] in ('banana','nut','mushroom') else 'banana')
+ c.setdefault('armed',{})[i]=s['time']+12
+elif cmd=='collect_trap':
+ if not c.get('ready_traps',{}).get(i):die('尚未触发')
+ if r.random()<.65:
+  if not add('fish' if i in ('fish_trap','rod_trap','prawn_trap') else 'raw_meat',2):die('背包满')
+  print('捕获成功')
+ else:print('空陷阱')
+ c['ready_traps'].pop(i);c['armed'].pop(i)
+elif cmd=='water_plot':
+ q=getplot(c,i or '0');water=args[1] if len(args)>1 else 'water'
+ if water not in WATERS:die('需要水')
+ if q['soil']>=100:die('水分已满')
+ take(water);q['soil']=min(100,q['soil']+40)
+elif cmd=='fertilize':
+ q=getplot(c,i or '0');mat=args[1] if len(args)>1 else 'spoiled'
+ if mat not in FERT:die('无效肥料')
+ if q['fert']>=100:die('肥料已满')
+ take(mat);q['fert']=min(100,q['fert']+FERT[mat])
+elif cmd=='seed':
+ if i not in SEEDS:die('不可分解为种子')
+ out,n=SEEDS[i]
+ if not has(i):die('缺少 '+i)
+ if weight()-W.get(i,.2)+W.get(out,.2)*n>65:die('背包满')
+ take(i);add(out,n)
+elif cmd=='dry_seed':
+ if i not in DRY_SEEDS:die('不是可干燥花或果实')
+ take(i);c.setdefault('seed_jobs',[]).append({'item':DRY_SEEDS[i],'ready':s['time']+12});print('12小时后 collect_seed')
+elif cmd=='collect_seed':
+ job=next((j for j in c.get('seed_jobs',[]) if j['ready']<=s['time'] and (not i or i==j['item'])),None)
+ if not job:die('无成熟干种子')
+ if not add(job['item']):die('背包满')
+ c['seed_jobs'].remove(job)
+elif cmd=='compost_add':
+ if not c.get('composter') or i not in COMPOST:die('需要堆肥箱和有机物')
+ if c.get('compost_stock',0)>=100:die('堆肥箱满')
+ take(i);c['compost_stock']=min(100,c.get('compost_stock',0)+20)
+ if c['compost_stock']==100:c['compost_left']=24
+elif cmd=='compost_collect':
+ if not c.get('composter') or c.get('compost_stock',0)<100 or c.get('compost_left',24)>0:die('堆肥未完成')
+ if not add('compost',2):die('背包满')
+ c['compost_stock']=0;c['compost_left']=24
+elif cmd=='fill_trough':
+ if i in WATERS:
+  if not c.get('water_trough'):die('无饮水槽')
+  take(i);c['troughwater']=min(100,c.get('troughwater',0)+25)
+ else:
+  if not c.get('trough') or i not in FEED:die('无食槽或饲料不符')
+  take(i);c['feedstock']=min(100,c.get('feedstock',0)+FEED[i])
+elif cmd=='gather':
+ if i not in BIOMES[cell(s['x'],s['y'])]:die('本地无此资源')
+ if i=='mud':die('使用 take_mud')
+ if i=='fish':die('使用 fish')
+ if i in ('hive','anthill'):die('使用 queen 或 ants')
+ k=key()+i;last=s['used'].get(k,-100)
+ if s['time']-last<8:die('资源尚未恢复')
+ if i=='iron_ore':tool_use([(PICKS,6)])
+ n=r.randint(1,3);s['used'][k]=s['time'];produce({i:n});exposure(1);hazard();h=1
+elif cmd=='move':
+ d={'N':(0,-1),'S':(0,1),'E':(-1,0),'W':(1,0)}.get(i.upper());
+ if not d:die('方向错误')
+ x,y=s['x']+d[0],s['y']+d[1]
+ if not(25<=x<=53 and 16<=y<=33):die('地图边界')
+ c.pop('elevated',None);s['x'],s['y']=x,y;discover()
+ if key() not in s['seen']:s['seen'].append(key())
+ if s.get('carried_mud') or has('mud_brick') or (cell(x,y)=='river' and s['weather']!='晴'):s['dirt']=min(5,s['dirt']+1)
+ hazard();h=1.5*(1+max(0,weight()-50)/15);exposure(h)
+elif cmd in ('craft','build'):
+ table=REC if cmd=='craft' else BUILD
+ if i not in table:die('未知配方')
+ if cmd=='build' and i=='mud_mixer' and not (s.get('mud_discovered') or has('mud') or c.get('mud_mixer')):die('先在河岸取得泥巴，解锁搅拌器')
+ if cmd=='build' and i=='mud_filter' and not {'filter','collector'}.issubset(s['unlocked']):die('先发现集水器及净水器')
+ if cmd=='build' and i in LOCKED and i not in s['unlocked']:die('蓝图尚未解锁')
+ if cmd=='build':
+  stage='stage' in args[1:];idx=next((z for z in args[1:] if z!='stage'),None);qsite=placement(i,idx)
+  if i in c.get('projects',{}) and qsite.get('project')!=i:die('先完成已有同类工程')
+  if qsite.get('project') and not stage:die('请使用 stage 继续施工')
+ if cmd=='build' and i in ('fish_trap','rod_trap','prawn_trap') and cell(s['x'],s['y'])!='river':die('需要水域')
+ if cmd=='build' and i in ('trough','water_trough') and not c.get('pen'):die('先建围栏')
+ if cmd=='build' and c.get(i) and i not in ('plot','large_plot','frame','floor','roof','wall','mud_wall','ladder','climbing_rope','footbridge') and i not in FLOAT|TREE:die('本坐标已有此功能设施')
+ if cmd=='build' and stage:
+  qsite['project']=i
+  progress=c.setdefault('projects',{}).setdefault(i,{})
+  for mat,n in table[i].items():
+   q=min(n-progress.get(mat,0),count(mat))
+   if q:take(mat,q);progress[mat]=progress.get(mat,0)+q
+  if all(progress.get(mat,0)>=n for mat,n in table[i].items()):
+   if i in ('plot','large_plot'):new_plot(c,i)
+   else:c[i]=True
+   del c['projects'][i];finish_site(qsite,i);print('完工',i)
+  else:print('剩余材料',{mat:n-progress.get(mat,0) for mat,n in table[i].items() if n>progress.get(mat,0)})
+  tick(.5);save();status();raise SystemExit
+ if cmd=='build' and i in c.get('projects',{}):die('请使用 build ITEM stage 继续')
+ pay(table[i]);
+ if cmd=='craft':
+  if not add(i):die('成品无法放入背包或手中，先腾空间')
+  if i in DURABLE:
+   quality=craft_quality(i);s['bag'][i][-1]=encode_dur(quality);print('制作初始耐久',quality)
+  s['craft_count']+=1;s['craft_types'][i]=s['craft_types'].get(i,0)+1
+ elif i in ('plot','large_plot'):new_plot(c,i)
+ else:c[i]=True
+ if cmd=='build':finish_site(qsite,i)
+ h=1 if cmd=='craft' else 2
+elif cmd=='eat':
+ if i not in FOOD and i!='spoiled':die('不可食用')
+ take(i)
+ t['sanity']+=SANITY_FOOD.get(i,0)
+ if i=='spoiled':s['parasites']+=2;t['health']-=8
+ else:
+  for k,v in zip(('carb','fat','protein','water'),FOOD[i][:4]):t[k]+=v
+  if i=='coconut':produce({'shell':2})
+  if i in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):s['parasites']+=1
+  if s['dirt']>0 and r.random()<min(1,s['dirt']*.2):s['parasites']+=1
+  if i in ('mushroom','blue_mushroom','soursop'):s['parasites']=max(0,s['parasites']-(1 if i=='mushroom' else 2))
+ h=.15
+elif cmd=='drink':
+ if i=='river':
+  if cell(s['x'],s['y'])!='river':die('没有河流')
+  water_infection(water_quality())
+ elif i=='rain':
+  if c.get('rain',0)<1:die('无雨水')
+  c['rain']-=1
+ elif i in WATERS:take(i);water_infection(i)
+ else:die('未知水源')
+ t['water']+=25;h=.1
+elif cmd=='fill':
+ if not has('bowl'):die('需要碗')
+ if i=='rain':
+  if c.get('rain',0)<1:die('无收集的雨水')
+  quality='water'
+ else:
+  quality=water_quality()
+  if not quality:die('需要水源')
+ if not add(quality):die('背包满')
+ if i=='rain':c['rain']-=1
+ print('取得',quality);h=.2
+elif cmd=='light':
+ if not (c.get('fire') or c.get('stone_ring')) or not any(has(k) for k in FIRETOOLS-{'plank'}):die('需要火堆和取火器')
+ if s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):die('雨中无法点火')
+ if c.get('fire_until',0)>s['time']:die('已经点燃')
+ if c.get('embers'):die('先收集余烬')
+ tinder_take(i or next((k for k in sorted(TINDER) if has(k)),'tinder'));tool_use([(FIRETOOLS-{'plank'},5)]);c['fire_until']=s['time']+8
+elif cmd in ('boil','cook','dry'):
+ if cmd!='dry' and c.get('fire_until',0)<=s['time']:die('需要燃烧的火堆')
+ if cmd=='boil':
+  quality=i or next((k for k in WATERS[1:] if has(k)),'dirty_water')
+  if quality not in WATERS[1:] or not has('bowl'):die('需要容器及待净化水')
+  take(quality);add('water')
+ elif cmd=='cook':
+  if i not in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):die('只能烹饪肉或鱼')
+  take(i);produce({'cooked_fish' if i in ('fish','fish_fillet') else 'cooked_meat':1})
+ else:
+  if not c.get('dryer') or (s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter'))):die('需要干燥架及避雨条件')
+  take('raw_meat');add('dried_meat');h=24
+elif cmd=='sleep':
+ try:h=float(i)
+ except:die('指定1至10小时')
+ if not 1<=h<=10:die('指定1至10小时')
+ t['energy']+=h*10;s['awake_hours']=0;s['insomnia']=max(0,s.get('insomnia',0)-int(h//2))
+ bed=bool(c.get('bed') or c.get('log_bed') or c.get('bamboo_shelter'))
+ t['sanity']+=h*(2 if bed else -.5)
+ if not bed:s['dirt']=min(5,s['dirt']+h*.3)
+ risk=0 if c.get('log_bed') else .10 if bed else .60
+ if c.get('fire_until',0)>s['time']:risk*=.5
+ if difficulty()['environment'] and r.random()<risk:s['wounds'].append({'limb':r.choice(LIMBS),'type':'worm'})
+ s['fever']=max(0,s['fever']-h*.5)
+elif cmd=='swim':
+ if not water_quality():die('需要水域')
+ s['dirt']=0;h=.5;exposure(h)
+elif cmd=='wash':
+ if not water_quality():die('需要水源；露天雨水自动缓慢去污')
+ s['dirt']=0
+elif cmd=='treat':
+ try:idx=int(i);w=s['wounds'][idx];med=args[1]
+ except:die('treat INDEX ITEM')
+ allowed={'leech':'hand','worm':'needle','bleed':'bandage','venom':'tobacco_bandage','infection':'bandage','rash':'bandage'}
+ if med!=allowed[w['type']] and (w['type'],med) not in (('worm','fish_bone'),('infection','maggots'),('bleed','ants')):die('治疗不匹配')
+ if w['type']=='infection' and s['dirt']>0:die('先清洗')
+ if med!='hand':take(med)
+ if med=='maggots':w['type']='bleed';t['sanity']-=3
+ elif med=='ants':s['wounds'].pop(idx);t['sanity']-=2
+ elif w['type']=='worm':w['type']='bleed';t['sanity']-=2
+ elif w['type']=='bleed' and s['dirt']>0 and r.random()<s['dirt']*.12:w['type']='infection';s['fever']+=1;print('脏污导致伤口感染')
+ else:s['wounds'].pop(idx)
+elif cmd in ('hunt','fish','fight','flee'):
+ if cmd=='fish' and cell(s['x'],s['y'])!='river':die('需要河流')
+ if cmd=='flee':
+  if s['enemy']=='phantom':t['health']-=5;print('逃离人影时受伤。')
+  if s['enemy']=='native':
+   targets=[k for k in BUILD if c.get(k)]
+   if targets:
+    destroyed=next((k for k in ('mud_wall','wall') if k in targets),r.choice(targets));c.pop(destroyed)
+    for q in c.get('sites',[]):
+     if destroyed in q['buildings']:q['buildings'].remove(destroyed)
+    print('野人破坏了',destroyed)
+  s['enemy']=None;t['energy']-=12;h=1
+ else:
+  if cmd=='fight' and not s['enemy']:die('无敌人')
+  available=[k for k in WEAPONS if has(k) and (k not in BOWS or has('arrow'))]
+  weapon=max(available,key=lambda k:WEAPONS[k][0]) if available else None
+  chance=WEAPONS[weapon][0] if weapon else .15
+  if cmd=='fish' and has('four_pronged_spear'):weapon='four_pronged_spear';chance=.85
+  if weapon:
+   if weapon in BOWS:take('arrow')
+   wear(weapon,5)
+  if r.random()<chance or (cmd=='fight' and s['enemy']=='phantom'):
+   if cmd=='fight' and s['enemy']=='phantom':print('人影在受到攻击后消散，没有战利品。')
+   elif cmd=='fish':produce({'fish':2})
+   elif cmd=='hunt' or s['enemy'] in ('jaguar','anteater'):
+    species=r.choice(['capybara','tapir','peccary','armadillo']) if cmd=='hunt' else s['enemy'];c.setdefault('carcasses',[]).append({'species':species,'expires':s['time']+20});print('尸体',species,'使用 butcher')
+   elif cmd=='fight' and s['enemy']=='native':
+    loot=r.choice(['tribal_spear','tribal_bow','tribal_axe']);ground().setdefault(loot,[]).append(encode_dur(100));print('击败野人，地面战利品',loot,'耐久100%')
+   print('成功')
+  else:print('失败');
+  if cmd=='fight':
+   if s['enemy']!='phantom' and r.random()>.4:armor_hit(r.choice(LIMBS),'bleed',10)
+   s['enemy']=None
+  h=2
+elif cmd=='torch':
+ if not has('torch') or not any(has(k) for k in FIRETOOLS-{'plank'}):die('需要火把和取火器')
+ tinder_take(i or next((k for k in sorted(TINDER) if has(k)),'tinder'));tool_use([(FIRETOOLS-{'plank'},5)]);wear('torch',3);s['torch_until']=s['time']+3
+elif cmd in ('queen','ants'):
+ target='hive' if cmd=='queen' else 'anthill'
+ if target not in BIOMES[cell(s['x'],s['y'])]:die('附近没有')
+ if s['time']>=s.get('torch_until',0):armor_hit(r.choice(LIMBS),'rash',0);t['sanity']-=5;print('被蜇伤')
+ else:add('queen_bee' if cmd=='queen' else 'ants');print('采集成功')
+ if cmd=='ants' and difficulty()['predators'] and r.random()<.2:s['enemy']='anteater'
+elif cmd=='colonize':
+ if not c.get('beehive') or c.get('queen'):die('需要空蜂箱')
+ take('queen_bee');c['queen']=True
+elif cmd=='honey':
+ if not c.get('beehive') or c.get('honey',0)<1:die('蜂蜜未成熟')
+ if s['time']>=s.get('torch_until',0):die('先点燃火把')
+ c['honey']-=1;add('honey')
+elif cmd=='capture':
+ if i not in ('capybara','tapir','peccary','anteater','armadillo'):die('指定动物')
+ if not c.get('pen'):die('本地需要围栏')
+ if len(c.get('animals',[]))>=6:die('围栏已满')
+ if not has('blowpipe'):die('需要吹箭筒')
+ pay({'dart':1,'rope':1})
+ if r.random()<.8:c.setdefault('animals',[]).append({'species':i,'sex':r.choice(['M','F']),'food':80,'water':80,'trust':0,'age':72});print('捕获成功')
+ else:print('动物逃走')
+elif cmd=='leaf_pile':
+ if i not in ('palm_leaf','banana_leaf'):die('指定棕榈叶或香蕉叶')
+ take(i);produce({'small_leaf_pile':1})
+elif cmd in ('feed','water_animals','clean','breed','pet','name_animal'):
+ animals=c.get('animals',[])
+ if cmd=='clean':
+  n=int(c.get('dung',0));c['dung']=0
+  if n:add('animal_dung',n)
+ elif cmd=='breed':die('繁殖自动发生，需同种成年异性，信任95%，其中一只100%')
+ elif cmd in ('feed','water_animals'):
+  if cmd=='feed':
+   if not c.get('trough') or i not in FEED:die('需要食槽和有效饲料')
+   take(i);c['feedstock']=min(100,c.get('feedstock',0)+FEED[i])
+  else:
+   if not c.get('water_trough') or i not in WATERS:die('需要饮水槽和水')
+   take(i);c['troughwater']=min(100,c.get('troughwater',0)+25)
+ else:
+  if not i.isdigit() or int(i)>=len(animals):die('指定动物编号，从0开始')
+  z=animals[int(i)]
+  if z['trust']<50:die('信任不足')
+  if cmd=='pet':
+   if s['time']-z.get('last_pet',-100)<4:die('抚摸冷却中')
+   z['last_pet']=s['time'];z['trust']=min(100,z['trust']+2);t['sanity']=min(100,t['sanity']+10)
+  else:
+   if len(args)<2:die('指定名字')
+   z['name']=' '.join(args[1:])
+elif cmd=='plant':
+ crop=i or 'banana'
+ if crop not in CROPS:die('未知作物，使用 crops')
+ spec=CROPS[crop];q=getplot(c,args[1] if len(args)>1 else '0')
+ if q['box']!=spec[1] or q['crop'] or not q['tilled']:die('需要合适的空种植箱及翻土')
+ take(spec[0]);q.update(crop=crop,growth=0,repeat=False)
+elif cmd=='harvest':
+ q=getplot(c,i or '0')
+ if not q['crop']:die('未种植')
+ spec=CROPS[q['crop']];goal=spec[5] if q['repeat'] else spec[4]
+ if q['growth']<goal:die('未成熟')
+ if not add(spec[2],spec[3]):die('背包满')
+ print('收获',spec[2],spec[3]);q['growth']=0
+ if spec[5]:q['repeat']=True
+ else:q.update(crop=None,repeat=False,tilled=False)
+elif cmd=='till':
+ q=getplot(c,i or '0')
+ if q['crop']:die('先收获作物')
+ if q['tilled']:die('已翻土')
+ q['tilled']=True;s['dirt']=min(5,s['dirt']+1)
+elif cmd=='checktrap':
+ if not c.get('trap') or s['time']-c.get('checked',0)<12:die('需要陷阱且间隔12小时')
+ c['checked']=s['time'];print('捕获' if r.random()<.6 and add('raw_meat',2) else '空')
+elif cmd in ('drop','stash','retrieve'):
+ if cmd=='drop':
+  n=int(args[2]) if len(args)>2 else 1
+  if n<1 or not has(i,n):die('数量不足')
+  vals=source(i)[i][:n]
+  if len(args)>1 and args[1]!='ground':
+   q=site_at(args[1])
+   if q['buildings'] or q.get('project') or q['terrain']!='empty':die('只能放在空地')
+   dest=q.setdefault('objects',{})
+  else:dest=ground()
+  dest.setdefault(i,[]).extend(vals);take(i,n)
+ else:
+  b=args[1] if len(args)>1 else next((b for b in [*RACKS,'chest'] if c.get(b) and accepts(b,i)),None)
+  n=int(args[2]) if len(args)>2 else 1
+  if n<1 or not b or not c.get(b) or not accepts(b,i):die('指定合适的储物设施及数量')
+  stock=bins(c).setdefault(b,{})
+  if cmd=='stash':
+   if not has(i,n) or not room(b,stock,i,n):die('数量不足或设施容量不足')
+   stock.setdefault(i,[]).extend(source(i)[i][:n]);take(i,n)
+  else:
+   v=stock.get(i,[])
+   if len(v)<n or not receive(i,v[:n]):die('库存不足或背包/双手已满')
+   del v[:n]
+ h=.1
+else:die('未知命令，使用 help')
+tick(h)
+if cmd=='sleep' and not s['dead'] and not difficulty()['permadeath'] and (camp().get('bed') or camp().get('log_bed') or camp().get('bamboo_shelter')):s['checkpoint']={k:v for k,v in s.items() if k!='checkpoint'}
+save();status()
