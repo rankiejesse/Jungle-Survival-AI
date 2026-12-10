@@ -424,6 +424,18 @@ def save():
  path.parent.mkdir(parents=True,exist_ok=True); tmp=path.with_suffix('.tmp'); tmp.write_text(json.dumps(s,ensure_ascii=False)); os.replace(tmp,path)
 def rng(): return random.Random(f"{s['seed']}:{s['turn']}")
 def cell(x,y): return random.Random(f"{s['seed']}:{x}:{y}").choice(list(BIOMES)) if (x,y)!=(46,26) else 'forest'
+# v0.26: fixed candidate spawn points, independently sampled for each new save.
+# These are adaptation coordinates, not a verified original-game spawn table.
+SPAWN_POOLS={
+ 'tourist':((46,26),(46,25),(45,26),(47,26)),
+ 'walk':((46,25),(45,26),(47,26),(46,27)),
+ 'welcome':((46,25),(45,27),(48,24),(44,23),(47,21),(42,25)),
+ 'king':((48,24),(44,23),(47,21),(42,25),(49,22),(43,19)),
+ 'green_hell':((48,24),(44,23),(47,21),(42,25),(49,22),(43,19))}
+def choose_spawn(mode,settings,seed):
+ if mode=='custom':
+  mode='tourist' if not settings['environment'] and not settings['predators'] and not settings['tribes'] else 'walk' if not settings['predators'] and not settings['tribes'] and settings['nutrition']<=.5 else 'king' if settings['nutrition']>1 or settings['permadeath'] else 'welcome'
+ return random.Random(f"{seed}:spawn-v26").choice(SPAWN_POOLS[mode])
 def key():return f"{s['x']},{s['y']}"
 def camp():return s['camps'].setdefault(key(),{})
 def add(i,n=1):
@@ -692,7 +704,7 @@ if a.action=='new':
  s={'difficulty':mode,'difficulty_settings':settings,'seed':random.SystemRandom().randrange(2**63),'turn':0,'time':8.,'x':46,'y':26,'weather':'晴','stats':dict.fromkeys(['health','carb','fat','protein','water','energy','sanity'],85.),'bag':{},'camps':{},'wounds':[],'parasites':0,'fever':0,'dirt':0,'seen':['46,26'],'used':{},'dead':False,'enemy':None};s['stats']['health']=85;s['stats']['sanity']=100;
  if not settings['nutrition']:s['stats'].update(dict.fromkeys(('carb','fat','protein','water','health'),100))
  if not settings['sanity']:s['stats']['sanity']=100
- s['legacy_resource_cells']=[];discover();save();status();raise SystemExit
+ s['legacy_resource_cells']=[];s['x'],s['y']=choose_spawn(mode,settings,s['seed']);s['spawn']=[s['x'],s['y']];s['seen']=[key()];discover();save();status();raise SystemExit
 if not path.exists():die('先 new')
 s=json.loads(path.read_text());cmd=a.action;args=a.args;t=s['stats'];c=camp();r=rng();i=args[0] if args else ''
 s.setdefault('difficulty','welcome');s.setdefault('difficulty_settings',dict(DIFFICULTIES['welcome']));s.setdefault('legacy_resource_cells',list(s['seen']));
