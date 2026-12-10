@@ -72,3 +72,9 @@
 - `place_container coconut_bidon bag` 注册水壶；河边 `fill_container ID river` 取水（碗须在地面），`pour SRC DST [UNITS]` 倒水，保留水质，不混装不同水质，不转移汤；`empty_container ID` 倒空。`drink_container ID` 按实际水量补水、计算寄生虫。燃烧火堆上的碗自动煮沸，累计15分钟；`soup ID ITEM` 向已有清洁水的火上碗加食材，累计15分钟完成。火灭暂停。肉汤、鱼汤、蘑菇汤、骨汤、块根汤及药草汤具备独立效果，部分营养值参考原版，其他为简化值。`wait HOURS` 推进0–10小时。旧 fill 命令停用；其他旧水资源指令暂保留以兼容既有设施及旧档。独立容器水量计入随身水壶重量。当前仍按坐标判定遮雨，不模拟三维摆放；未加入锅及龟壳容器、过滤器直接滴入独立碗等完整联动。
 - 蛇、蜘蛛、蝎子出现前有声音提示；普通行动可能立即中招。`move N/S/E/W [careful/normal/run]` 默认速度不变，谨慎行走耗时1.25倍、立即中招概率15%，奔跑耗时0.75倍、概率90%，普通55%（均为模拟设定）。`avoid` 后退离开攻击范围，`strike_hazard` 持矛远距离清除危险；继续停留进行耗时行动，蛇可再次攻击（每次行动最多3口），小毒虫通常只攻击一次。毒伤不消耗护甲耐久且无防御，蛇的伤害和发热高于小毒虫。蜂群/蚂蚁的皮疹仍与毒伤分开处理。游戏数据和概率并非原版精确复刻。
 - 参考：https://greenhell.fandom.com/wiki/Coconut_Bowl ; https://greenhell.fandom.com/wiki/Coconut_Bidon ; https://greenhell.fandom.com/wiki/Cooking ; https://greenhell.fandom.com/wiki/Soups ; https://greenhell.fandom.com/wiki/Venom_Wound ; https://greenhell.fandom.com/wiki/Armor ; https://greenhell.fandom.com/wiki/Rash 。
+
+## v0.15 食物保鲜、堆肥、蜂群
+- `food_timers` 查询当前背包、地面、储物设施食物的剩余小时及加工槽状态。生肉20h、熟肉48h、熏肉96h、干肉124h、香蕉48h、普通坚果72h、椰肉48h、剥开的巴西坚果仁48h。完整巴西坚果、完整椰子、完整鱼、龟背竹果、罐头和蜂蜜设为不腐烂；其他水果、根茎和蘑菇的未核实期限使用暂定值。背包、地面、箱架和地块物品均结算腐烂，腐肉与可施肥的腐烂植物保留对应类别。旧档已存在的普通食物保留原截止时间；非腐烂食物迁移时取消倒计时。
+- `start_dry ITEM` / `smoke ITEM` 加工期间不腐烂；成熟后 `eat_rack dry/smoke` 可直接吃，不论搁置多久；`collect_job dry/smoke` 取下时按成熟后经过时间扣除保质期，超期变腐肉。`cook_slot ITEM` 放在烹饪槽，`eat_cooked INDEX` 直接吃或 `collect_cooked INDEX` 取出后开始倒计时；与容器共用槽位。汤继续保留在碗内不腐烂。保鲜技巧依据社区版本经验，有意简化，不保证原版所有版本一致。整只大型动物尸体仍保留既有20h采收期限。
+- 堆肥肥力100%，收取2份堆肥及2份蛆虫（副产量自定）；腐肉可堆肥但不可直接施肥。双臂护甲完整时采集蜂巢/蚁巢不产生皮疹，但受骚扰额外耗时；持点燃火把则安全采集；无防护产生皮疹。蜂群行为按用户提供的原版玩法实现。
+- 参考：https://greenhell.fandom.com/wiki/Consumables ; https://greenhell.fandom.com/wiki/Cooking ; https://greenhell.fandom.com/wiki/Brazil_Nut ; https://greenhell.fandom.com/wiki/Plant_Cultivation ; https://www.reddit.com/r/GreenHell/comments/t7zl9q ; https://www.reddit.com/r/GreenHell/comments/wly08m 。
