@@ -64,7 +64,7 @@ HARVEST={'log':{'stick':4,'plank':1},'long_stick':{'stick':2},'stick':{'small_st
 HARVEST.pop('brazil_nut_shell')
 HARVEST.update({'fish':{'fish_fillet':1,'fish_bone':2},'spoiled_meat':{'maggots':2},'dead_bird':{'raw_meat':1,'feather':3}})
 FOOD['fish_fillet']=(0,4,20,0,12)
-CARCASSES={'capybara':{'capybara_meat':4,'bone':5},'peccary':{'peccary_meat':3,'bone':4},'tapir':{'tapir_meat':6,'bone':4},'armadillo':{'raw_meat':2,'bone':2,'armadillo_shell':1},'jaguar':{'raw_meat':3,'bone':3},'anteater':{'raw_meat':2,'bone':2}}
+CARCASSES={'capybara':{'capybara_meat':4,'bone':5},'peccary':{'peccary_meat':3,'bone':4},'tapir':{'tapir_meat':6,'bone':4},'armadillo':{'raw_meat':2,'bone':2,'armadillo_shell':1},'large_armadillo':{'raw_meat':2,'bone':2,'armadillo_shell':1},'small_armadillo':{'raw_meat':2,'bone':2},'jaguar':{'raw_meat':3,'bone':3},'anteater':{'raw_meat':2,'bone':2}}
 CHOP={'log':{'long_stick':2,'plank':1},'long_stick':{'stick':2},'stick':{'small_stick':2},'long_bamboo':{'bamboo_stick':2},'green_coconut':{'coconut':1}}
 VEGETATION={'small_tree':{'long_stick':2,'stick':2},'tree':{'log':2,'long_stick':2,'stick':2},'palm':{'palm_leaf':5,'tinder':1},'banana_tree':{'banana_leaf':4,'banana':2,'fiber':1},'bamboo_cluster':{'long_bamboo':4,'bamboo_stick':2},'bamboo_tree':{'bamboo_log':2,'long_bamboo':2},'bush':{'small_leaf_pile':3},'rock':{'big_stone':1,'stone':2}}
 for b in BIOMES.values():
@@ -425,6 +425,8 @@ def discover():
 def die(msg): print(msg); raise SystemExit(1)
 def save():
  path.parent.mkdir(parents=True,exist_ok=True); tmp=path.with_suffix('.tmp'); tmp.write_text(json.dumps(s,ensure_ascii=False)); os.replace(tmp,path)
+def armadillo_species(r):
+ return 'large_armadillo' if r.random()<.15 else 'small_armadillo'
 def rng(): return random.Random(f"{s['seed']}:{s['turn']}")
 def cell(x,y): return random.Random(f"{s['seed']}:{x}:{y}").choice(list(BIOMES)) if (x,y)!=(46,26) else 'forest'
 # v0.26: fixed candidate spawn points, independently sampled for each new save.
@@ -1333,7 +1335,7 @@ elif cmd in ('hunt','fish','fight','flee'):
    if cmd=='fish':resource_mark(name,node);produce({'fish':r.randint(1,2)})
    elif cmd=='hunt' or s['enemy'] in ('jaguar','anteater'):
     if cmd=='hunt':resource_mark(name,node)
-    species=r.choice(['capybara','tapir','peccary','armadillo']) if cmd=='hunt' else s['enemy'];c.setdefault('carcasses',[]).append({'species':species,'expires':s['time']+20});print('尸体',species,'使用 butcher')
+    species=r.choice(['capybara','tapir','peccary','armadillo']) if cmd=='hunt' else s['enemy'];species=armadillo_species(r) if species=='armadillo' else species;c.setdefault('carcasses',[]).append({'species':species,'expires':s['time']+20});print('尸体',species,'使用 butcher')
    print('成功')
   else:print('失败');
   if cmd=='fight' and s['enemy'] not in ('phantom',None):
@@ -1365,7 +1367,7 @@ elif cmd=='capture':
  if len(c.get('animals',[]))>=6:die('围栏已满')
  if not has('blowpipe'):die('需要吹箭筒')
  name,node=resource_take('game');pay({'dart':1,'rope':1})
- if r.random()<.8:resource_mark(name,node);c.setdefault('animals',[]).append({'species':i,'sex':r.choice(['M','F']),'food':80,'water':80,'trust':0,'age':72});print('捕获成功')
+ if r.random()<.8:resource_mark(name,node);c.setdefault('animals',[]).append({'species':armadillo_species(r) if i=='armadillo' else i,'sex':r.choice(['M','F']),'food':80,'water':80,'trust':0,'age':72});print('捕获成功')
  else:print('动物逃走')
 elif cmd=='leaf_pile':
  if i not in ('palm_leaf','banana_leaf'):die('指定棕榈叶或香蕉叶')
