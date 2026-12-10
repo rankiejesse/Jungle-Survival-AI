@@ -1,9 +1,9 @@
-# 雨林求生 v0.28
+# 雨林求生 v0.29
 非官方原创文字改编，游戏数值不是现实生存指南。Python 3 标准库。
 
-当前代码：v0.28（文件库第28版，99,850字节）。以下历史章节保留开发记录；冲突以较新章节及实际代码为准。
+当前代码：v0.29（文件库第29版，100,157字节）。以下历史章节保留开发记录；冲突以较新章节及实际代码为准。
 
-运行 `python jungle.py --save "雨林求生_v0.28_普通_许衡第一局.json" new welcome`，之后每次使用相同 --save 路径。`help` 列出命令，`look` 查看资源，`recipes` 查看配方，`bag` 查看背包，`inspect` 检查伤口。查询不耗时。行动自动存档；死亡后不可继续普通行动；非永久死亡难度可用 recover 恢复到最近一次安全床铺睡眠后的检查点。不要读取或编辑存档内部数据来作弊。跨会话需要保存并重新载入 JSON。
+运行 `python jungle.py --save "雨林求生_v0.29_普通_许衡第一局.json" new welcome`，之后每次使用相同 --save 路径。`help` 列出命令，`look` 查看资源，`recipes` 查看配方，`bag` 查看背包，`inspect` 检查伤口。查询不耗时。行动自动存档；死亡后不可继续普通行动；非永久死亡难度可用 recover 恢复到最近一次安全床铺睡眠后的检查点。不要读取或编辑存档内部数据来作弊。跨会话需要保存并重新载入 JSON。
 
 存档命名：`游戏名_版本_难度_备注.json`，不同局使用独立文件；游戏版本指创建存档所用的代码版本，备注可记录玩家或测试目的。预设难度代码：tourist（游客）、walk（轻松）、welcome（普通）、king（困难）、green_hell（永久死亡）、custom（自定义）。用 `python jungle.py difficulties` 查询开关。`new` 拒绝覆盖已有存档；同一局后续行动更新同一路径，迁移或阶段备份使用另一个文件名。旧存档保留，不要求重开。代码和规则修改前分别保留独立备份；GitHub 同步暂停，须经用户明确同意才能恢复。
 
@@ -59,7 +59,7 @@
 `skills` 查询通用制作次数、各物品制作次数和下一件预计初始耐久；`bag` / `tool_uses` 显示逐件耐久。制作初始耐久=基础值（25–55，普通工具30）+通用制作次数整除3+同类制作次数×3，上限100；成功制作后才计数。公式为文字版自定，并非原版精确公式。每件工具的耐久与物品绑定，存取、放下、拾取不重置，默认使用同类中耐久最高的一件，归零仅销毁该件。旧存档共享耐久迁移至各件；旧地面或库存中没有记录的工具按100处理。击败野人后随机掉落部落矛、部落弓或部落斧之一，耐久100%，需从地面拾取；部落斧可砍树，部落弓需箭。点火也消耗取火器耐久。尚未实现不同野人职业对应战利品、护甲逐次受击损耗、全部工具用途磨损、地面自然损耗；部落武器概率及重量为自定。参考 https://greenhell.fandom.com/wiki/Crafting_(skill) 、https://greenhell.fandom.com/wiki/Tribal_Axe 、https://greenhell.fandom.com/wiki/Tribal_Bow 。时间流速和正式存档不变。
 
 ## v0.12 四肢护甲、卫生和水质
-参考 https://greenhell.fandom.com/wiki/Armor 、https://greenhell.fandom.com/wiki/Crafting 、https://greenhell.fandom.com/wiki/Dirt 、https://greenhell.fandom.com/wiki/Water 、https://greenhell.fandom.com/wiki/Parasites 。`armor` 查看配方、四肢装备；`equip_armor leaf_armor left_arm` 装备，`unequip_armor left_arm` 卸下；部位 left_arm/right_arm/left_leg/right_leg。叶甲、木甲、竹甲、骨甲、犰狳甲、金属甲独立制作和记录耐久，装备仍计负重，只有穿戴才防护。相应部位遇撕裂或皮疹时概率阻挡并消耗耐久，归零损坏；毒伤、水蛭和皮下虫不由护甲阻挡。犰狳尸体产甲壳；金属甲片使用熔铁、空模、木棍简化制作。防护概率、消耗、金属加工及未核实重量为文字版自定。
+参考 https://greenhell.fandom.com/wiki/Armor 、https://greenhell.fandom.com/wiki/Crafting 、https://greenhell.fandom.com/wiki/Dirt 、https://greenhell.fandom.com/wiki/Water 、https://greenhell.fandom.com/wiki/Parasites 。`armor` 查看配方、四肢装备；`equip_armor leaf_armor left_arm` 装备，`unequip_armor left_arm` 卸下；部位 left_arm/right_arm/left_leg/right_leg。叶甲、木甲、竹甲、骨甲、犰狳甲、金属甲独立制作和记录耐久，装备仍计负重，只有穿戴才防护。相应部位遇撕裂或皮疹时概率阻挡并消耗耐久，归零损坏；毒伤、水蛭和皮下虫不由护甲阻挡。仅大犰狳尸体产甲壳（旧存档未区分的犰狳保留原掉落）；金属甲片使用熔铁、空模、木棍简化制作。防护概率、消耗、金属加工及未核实重量为文字版自定。
 脏污0–5，尸体采收增加2，拾取重物、搬运、采泥、泥泞移动增加脏污。晴天不自行降低，露天雨每小时减1、暴雨减2（自定），有营地屋顶则不自动去污；`wash` 在河边洗净，`shower` 使用淋浴器。脏手进食概率感染寄生虫，脏污治疗流血伤口可能感染。`water_quality` 查询当地水质；河流固定随机为污水或不卫生水（地图简化）；`fill river` 用碗收取当地水，`fill rain` 取收集的清洁雨水；`drink water/unsafe_water/dirty_water/river/rain` 饮用，污水增加2寄生虫，不卫生水45%概率增加1（自定）；`boil unsafe_water` 或 `boil dirty_water` 在燃烧火堆旁用碗煮沸；`filter_water unsafe_water` 或 `filter_water dirty_water` 净化。三类水可用于浇灌、搅泥、喂动物和灭火。容器容量与水源种类仍简化，尚未实现逐地块遮雨、游泳清洗和完整水质混装。时间流速、正式存档不变。
 
 
@@ -211,3 +211,7 @@
 | dried_human_meat | 8 | 32 | 8 | -35 | 124 |
 
 - 幻影及其他危险动物仍使用各自原有战斗逻辑，并未统一改为野人回合制。旧档没有活动野人详情时按新逻辑初始化；未追溯已经结束的历史战斗。
+
+
+## v0.29 犰狳种类
+v0.29：犰狳总体狩猎资源率不变，生成或捕获犰狳时大犰狳（large_armadillo）15%、小犰狳（small_armadillo）85%；两者均掉肉2、骨2，仅大犰狳掉壳1。旧存档 armadillo 尸体保留原掉落。采收使用 butcher large_armadillo 或 butcher small_armadillo。
