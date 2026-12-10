@@ -66,3 +66,9 @@
 - 理智低于40出现幻听，低于20可能遭遇幻象，0时风险进一步增加；幻象受到攻击消散，不掉战利品，逃离可能受伤。关闭理智的难度不会触发。阈值参考社区攻略，Wiki 明确描述0理智幻觉，具体概率和小时倍率均为文字版自定。
 - hygiene 查看卫生/理智/失眠；swim 在河流游泳。叶床仍有较低皮下虫风险，高架原木床无此风险，火堆减半风险。
 - 参考：https://greenhell.fandom.com/wiki/Dirt ; https://greenhell.fandom.com/wiki/Leeches ; https://greenhell.fandom.com/wiki/Sanity ; https://greenhell.fandom.com/wiki/Worms ; https://steamcommunity.com/sharedfiles/filedetails/?id=2160645325 。
+
+## v0.14 容器与毒物预警（覆盖旧版容器规则）
+- `containers` 列出当地及随身独立容器的编号、位置、容量、水质、食材和完成状态。椰壳 shell / 碗 bowl 容量10，椰子水壶 coconut_bidon 容量40。`drop shell ground 2` 或 `place_container shell ground` 放置空碗；露天雨天自动接清洁水，背包不接水，雨速为文字版自定。`take_container ID` 拾取空碗；有液体的碗需喝完、倒空或转移液体，水壶可以带水装包。`place_container ID ground/fire/bag` 转移已有容器，碗不能盛水装包，水壶不能上火。每个坐标小火堆2槽，石圈或烤架4槽（简化）。
+- `place_container coconut_bidon bag` 注册水壶；河边 `fill_container ID river` 取水（碗须在地面），`pour SRC DST [UNITS]` 倒水，保留水质，不混装不同水质，不转移汤；`empty_container ID` 倒空。`drink_container ID` 按实际水量补水、计算寄生虫。燃烧火堆上的碗自动煮沸，累计15分钟；`soup ID ITEM` 向已有清洁水的火上碗加食材，累计15分钟完成。火灭暂停。肉汤、鱼汤、蘑菇汤、骨汤、块根汤及药草汤具备独立效果，部分营养值参考原版，其他为简化值。`wait HOURS` 推进0–10小时。旧 fill 命令停用；其他旧水资源指令暂保留以兼容既有设施及旧档。独立容器水量计入随身水壶重量。当前仍按坐标判定遮雨，不模拟三维摆放；未加入锅及龟壳容器、过滤器直接滴入独立碗等完整联动。
+- 蛇、蜘蛛、蝎子出现前有声音提示；普通行动可能立即中招。`move N/S/E/W [careful/normal/run]` 默认速度不变，谨慎行走耗时1.25倍、立即中招概率15%，奔跑耗时0.75倍、概率90%，普通55%（均为模拟设定）。`avoid` 后退离开攻击范围，`strike_hazard` 持矛远距离清除危险；继续停留进行耗时行动，蛇可再次攻击（每次行动最多3口），小毒虫通常只攻击一次。毒伤不消耗护甲耐久且无防御，蛇的伤害和发热高于小毒虫。蜂群/蚂蚁的皮疹仍与毒伤分开处理。游戏数据和概率并非原版精确复刻。
+- 参考：https://greenhell.fandom.com/wiki/Coconut_Bowl ; https://greenhell.fandom.com/wiki/Coconut_Bidon ; https://greenhell.fandom.com/wiki/Cooking ; https://greenhell.fandom.com/wiki/Soups ; https://greenhell.fandom.com/wiki/Venom_Wound ; https://greenhell.fandom.com/wiki/Armor ; https://greenhell.fandom.com/wiki/Rash 。
