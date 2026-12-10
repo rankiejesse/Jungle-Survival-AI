@@ -245,7 +245,7 @@ def wear(k,cost):
  vals=s['bag'].get(k,[])
  if not vals:die('缺少工具 '+k)
  idx=max(range(len(vals)),key=lambda j:decode_dur(vals[j]))
- d=decode_dur(vals[idx])-cost
+ d=decode_dur(vals[idx])-1
  if d<=0:vals.pop(idx);print('工具损坏',k)
  else:vals[idx]=encode_dur(d);print('使用',k,'剩余耐久',d)
  return d
@@ -459,9 +459,14 @@ def exposure(hours):
  if rr.random()<1-math.exp(-rate*action_hours(hours)):
   limb=rr.choice(LIMBS);n=rr.randint(1,3)
   s['wounds'].extend({'limb':limb,'type':'leech'} for _ in range(n));print('皮肤有异样，请检查四肢。')
-ACTION_TIME_FACTOR=.6
+ACTION_TIME_FACTOR=.2
+GRID_METERS=100
+TRAVEL_SPEED={'careful':320,'normal':400,'run':400/.75}
+TERRAIN_FACTOR={'forest':1.2,'grove':1,'river':1.3,'ridge':1.5}
+def travel_hours(x,y,pace):
+ return GRID_METERS/TRAVEL_SPEED[pace]*TERRAIN_FACTOR[cell(x,y)]*(1+max(0,weight()-50)/15)
 def action_hours(h):
- return h if a.action in ('sleep','wait','dry','cook_slot') else h*ACTION_TIME_FACTOR
+ return h if a.action in ('sleep','wait','dry','cook_slot','move') else h*ACTION_TIME_FACTOR
 def tick(h,effort=1):
  h=action_hours(h)
  start=s['time']
@@ -607,7 +612,7 @@ if cmd=='animals':print(list(enumerate(c.get('animals',[]))));raise SystemExit
 if cmd=='status':status();raise SystemExit
 if cmd=='food_timers':print('保质期小时',SHELF_LIFE,'背包剩余小时',freshness(s['bag']),'地面',freshness(c.get('ground',{})),'库存',{k:freshness(v) for k,v in c.get('storage_bins',{}).items()},'加工槽',c.get('jobs',[]),'烹饪槽',c.get('food_slots',[]));raise SystemExit
 if cmd=='bag':print({k:len(v) for k,v in s['bag'].items() if v});print('逐件耐久',durable_items());raise SystemExit
-if cmd=='map':print('已探索:',s['seen']);raise SystemExit
+if cmd=='map':print('每格边长（文字版自定）:',GRID_METERS,'米；已探索:',s['seen']);raise SystemExit
 if cmd=='recipes':print('制作',REC,'建造',BUILD);raise SystemExit
 if cmd=='inspect':print(list(enumerate(s['wounds'])));raise SystemExit
 if cmd=='hygiene':print('脏污',round(s['dirt'],2),'/5；水蛭',sum(w['type']=='leech' for w in s['wounds']),'；失眠',s.get('insomnia',0),'；理智',round(t['sanity'],1),'；持续清醒',round(s.get('awake_hours',0),1),'小时');print('理智每小时疾病损耗',SANITY_DRAIN,'寄生虫每个0.5；低于40幻听，低于20可能幻象，0风险增大。');raise SystemExit
@@ -903,7 +908,7 @@ elif cmd=='move':
  s.pop('poison_threat',None);c.pop('elevated',None);s['x'],s['y']=x,y;discover()
  if key() not in s['seen']:s['seen'].append(key())
  if s.get('carried_mud') or has('mud_brick') or (cell(x,y)=='river' and s['weather']!='晴'):s['dirt']=min(5,s['dirt']+1)
- hazard(pace);h=1.5*{'careful':1.25,'normal':1,'run':.75}[pace]*(1+max(0,weight()-50)/15);exposure(h)
+ h=travel_hours(x,y,pace);print(f'移动 {GRID_METERS} 米，预计游戏时间 {h*60:.1f} 分钟');hazard(pace);exposure(h)
 elif cmd in ('craft','build'):
  table=REC if cmd=='craft' else BUILD
  if i not in table:die('未知配方')
@@ -1069,8 +1074,8 @@ elif cmd in ('hunt','fish','fight','flee'):
   if cmd=='fish' and has('four_pronged_spear'):weapon='four_pronged_spear';chance=.85
   if weapon:
    if weapon in BOWS:take('arrow')
-   wear(weapon,5)
   hit=r.random()<chance
+  if weapon and hit:wear(weapon,1)
   if cmd=='fight' and s['enemy']=='phantom':
    if hit:
     print('人影在受到一次有效攻击后消散，没有战利品。');s['enemy']=None
