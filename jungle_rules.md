@@ -123,7 +123,6 @@
 
 睡眠不主动回血，四项营养正常消耗，实际生命超过营养平均值时降至该上限。进食饮水提高上限，清醒且无持续伤害时每游戏小时自然恢复2点。持续伤害在睡眠中仍生效。旧存档不追溯调整。
 
-
 ## v0.23 原版机制对齐（覆盖前述冲突规则）
 
 - 正常难度基础消耗（每游戏小时，普通活动）：碳水 4/3、脂肪 1、蛋白质 1、水分 2.4；碳水约快 1/3，脂肪与蛋白质相同。活动及难度倍率仍生效。绝对速度为文字版平衡值。
@@ -132,3 +131,12 @@
 - 单次睡眠最多 8 小时（包括 sleep until），生命上限仍随营养下降；清醒回血 2/小时、睡眠不主动回血，持续伤害保持原规则。status 显示生命上限及食物中毒剩余值。
 - 旧档兼容，未记录的食物中毒默认为 0。未取得原版精确回血、病症和水分数值，以上绝对系数均为改编；暂未覆盖所有可致食物中毒的原版食材。
 - 参考：https://greenhell.fandom.com/wiki/Macro_Elements ; https://greenhell.fandom.com/wiki/Sleeping ; https://greenhell.fandom.com/wiki/Parasites ; https://greenhell.fandom.com/wiki/Fever ; https://wikiwiki.jp/grehell/%E7%97%85%E6%B0%97%E3%83%BB%E7%97%87%E7%8A%B6
+
+## v0.24 食物数值与加工
+
+`food_values [ITEM]` 查询每份食物的碳水、脂肪、蛋白质、水分、精力、理智、食物中毒、寄生虫及保质期；`food_values soups` 查询汤的营养，水分按实际容器水量。所有指标仍限制在0–100，进食动作本身消耗少量时间。以下是游戏内数值，不是现实营养或食用指南。
+
+- 棕榈坚果脂肪15；巴西坚果脂肪35、碳水1、蛋白质2、理智2。半份椰肉碳水5、脂肪10，整椰子简化为两份椰肉与15水分。香蕉碳水25；橙色果实碳水6、水分8；刺果番荔枝碳水16、水分8、寄生虫-2。龟背竹果实碳水25、蛋白质15、精力10、理智3。蓝菇碳水2、精力10、寄生虫-2；橙杯菇碳水5、寄生虫-1。生木薯/芋头食物中毒+3，烤熟后分别补碳水60/50、精力5。蜂蜜碳水25、理智10；睡莲降低食物中毒1，睡莲汤清除食物中毒；骨汤降低食物中毒3及发热3。
+- 水豚、貘、西猯加工后不再统一变成普通肉。`cook`、`cook_slot`、`start_dry`、`smoke`、`collect_job` 保留物种。烤熟/烟熏/晾干的保质期分别为48/96/124游戏小时，精力分别+15/+10/+8，理智+5/+4/+3。
+- 旧存档中的普通肉仍按通用食物处理；已经生成的食物过期时刻不追溯修改。通用肉、鱼、罐头、部分菌菇及未独立实现的原版物种仍是改编值；来源不同版本数值冲突时优先英文物品图鉴。未实现原版所有食物及烧焦机制。
+- 参考：https://greenhell.fandom.com/wiki/Consumables ; https://greenhell.fandom.com/wiki/Cooking ; https://greenhell.fandom.com/wiki/Capybara_Meat ; https://greenhell.fandom.com/wiki/Tapir_Meat ; https://greenhell.fandom.com/wiki/Peccary_Meat ; https://greenhell.fandom.com/wiki/Cocona_Fruit ; https://greenhell.fandom.com/wiki/Monstera_Deliciosa_Fruit ; https://wikiwiki.jp/grehell/%E8%AA%BF%E7%90%86
