@@ -1,4 +1,4 @@
-# 雨林求生 v0.13
+# 雨林求生 v0.16
 非官方原创文字改编，游戏数值不是现实生存指南。Python 3 标准库。
 
 运行 `python jungle.py --save player.json new`，之后每次使用相同 --save 路径。`help` 列出命令，`look` 查看资源，`recipes` 查看配方，`bag` 查看背包，`inspect` 检查伤口。查询不耗时。行动自动存档；死亡后不可继续普通行动；非永久死亡难度可用 recover 恢复到最近一次安全床铺睡眠后的检查点。不要读取或编辑存档内部数据来作弊。跨会话需要保存并重新载入 JSON。
@@ -78,3 +78,9 @@
 - `start_dry ITEM` / `smoke ITEM` 加工期间不腐烂；成熟后 `eat_rack dry/smoke` 可直接吃，不论搁置多久；`collect_job dry/smoke` 取下时按成熟后经过时间扣除保质期，超期变腐肉。`cook_slot ITEM` 放在烹饪槽，`eat_cooked INDEX` 直接吃或 `collect_cooked INDEX` 取出后开始倒计时；与容器共用槽位。汤继续保留在碗内不腐烂。保鲜技巧依据社区版本经验，有意简化，不保证原版所有版本一致。整只大型动物尸体仍保留既有20h采收期限。
 - 堆肥肥力100%，收取2份堆肥及2份蛆虫（副产量自定）；腐肉可堆肥但不可直接施肥。双臂护甲完整时采集蜂巢/蚁巢不产生皮疹，但受骚扰额外耗时；持点燃火把则安全采集；无防护产生皮疹。蜂群行为按用户提供的原版玩法实现。
 - 参考：https://greenhell.fandom.com/wiki/Consumables ; https://greenhell.fandom.com/wiki/Cooking ; https://greenhell.fandom.com/wiki/Brazil_Nut ; https://greenhell.fandom.com/wiki/Plant_Cultivation ; https://www.reddit.com/r/GreenHell/comments/t7zl9q ; https://www.reddit.com/r/GreenHell/comments/wly08m 。
+
+
+## v0.16 季节与烟雾
+- 首20个游戏日为雨季，此后按种子生成15–30天的旱雨季交替；旱季无雨，雨季末48小时降雨减少。天气每6小时确定，长动作跨天气边界分段结算。season 查询当前季节，不显示结束日。旧档按已度过时间自动确定季节。
+- 旱季露天容器不接雨，集水器仍以0.15单位/小时缓慢产水。种植箱自然失水，需要人工浇水。20%程序生成河岸视为季节性水源，旱季不能取水或捕鱼；其余河流常年有水。以上概率为文字版简化设定。
+- 每个营地独立累计 smoke_exposure：火堆每燃烧1小时增加1，熄火每小时下降0.5，上限72；手持火把不计。根据持续燃烧时间与累计烟雾按小时风险判定野人发现营地，短时点火风险低。发现后保留待处理袭击，玩家返回时触发，24小时内不重复发现；禁用野人的难度不触发。逃跑可能触发原有建筑破坏逻辑。现有营地仅一个共享火堆计时器，尚不支持多个独立火堆叠加烟雾，也不模拟离线立即破坏。
