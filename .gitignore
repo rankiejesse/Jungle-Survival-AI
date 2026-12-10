@@ -1,3 +1,13 @@
+# Private game saves (including custom filenames)
 *.json
+
+# Python caches
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Local backups and temporary files
+*_backup_*
+backup/
+backups/
+*.bak
+*.tmp
