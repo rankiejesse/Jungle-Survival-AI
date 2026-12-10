@@ -184,6 +184,23 @@ def local_sites():
    c['sites'].append({'terrain':'empty','buildings':legacy,'project':None,'legacy':True})
   for k in c.get('projects',{}):c['sites'].append({'terrain':'empty','buildings':[],'project':k,'legacy':True})
  return c['sites']
+def covered_site(c,idx):
+ sites=c.get('sites',[])
+ return isinstance(idx,int) and 0<=idx<len(sites) and bool(set(sites[idx]['buildings']) & {'roof','bamboo_shelter'})
+def facility_site(c,b):
+ return next((j for j,q in enumerate(c.get('sites',[])) if b in q['buildings']),None)
+def sheltered(c,b):
+ return covered_site(c,facility_site(c,b))
+def fire_sheltered(c):
+ return sheltered(c,'fire') or (not c.get('fire') and sheltered(c,'stone_ring'))
+def plot_site(c,q):
+ same=[v for v in plots(c) if v['box']==q['box']]
+ n=next((j for j,v in enumerate(same) if v is q),0)
+ sites=[j for j,v in enumerate(c.get('sites',[])) if q['box'] in v['buildings']]
+ return sites[n] if n<len(sites) else None
+def ground_site(idx):
+ if idx is None:return None
+ site_at(idx);return int(idx)
 def site_at(idx):
  try:
   n=int(idx);assert n>=0;return local_sites()[n]
@@ -207,7 +224,7 @@ def placement(b,idx=None):
    return True
   if b in SUPPORT:return terrain=='empty' and not bs
   if not bs:return terrain=='empty'
-  return bool(bs&SUPPORT) and 'floor' in bs and not any(x not in SUPPORT|ATTACH for x in bs)
+  return bool(bs&SUPPORT) and (('frame' in bs and terrain=='empty') or 'floor' in bs) and not any(x not in SUPPORT|ATTACH for x in bs)
  if idx is not None:
   q=site_at(idx)
   if not valid(q):die('地块被占用、地形不符或缺少支撑/地板')
@@ -275,7 +292,7 @@ def farm_tick(c,h):
  for q in plots(c):
   if not c.get(q['box']):continue
   dt=h
-  if s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):q['soil']=min(100,q['soil']+10*h)
+  if s['weather']!='晴' and not covered_site(c,plot_site(c,q)):q['soil']=min(100,q['soil']+10*h)
   wet=min(dt,q['soil']/2);q['soil']=max(0,q['soil']-2*dt)
   if q['crop']:
    spec=CROPS[q['crop']];goal=spec[5] if q['repeat'] else spec[4]
@@ -291,7 +308,7 @@ def animal_tick(c,h):
  animals=c.get('animals',[])
  while h>1e-8:
   dt=min(1,h);h-=dt
-  if c.get('water_trough') and s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):c['troughwater']=min(100,c.get('troughwater',0)+dt*10)
+  if c.get('water_trough') and s['weather']!='晴' and not sheltered(c,'water_trough'):c['troughwater']=min(100,c.get('troughwater',0)+dt*10)
   if animals:c['dung']=c.get('dung',0)+dt*.1*len(animals)
   newborn=[]
   for z in animals:
@@ -349,14 +366,14 @@ def vessel(id):
  v=vessels().get(str(id))
  if not v or not local_vessel(v):die('容器不在此处')
  return v
-def new_vessel(item,where):
+def new_vessel(item,where,site=None):
  if item not in CAPACITY:die('指定 shell / bowl / coconut_bidon')
  if not has(item):die('缺少空容器')
  if where not in ('ground','fire','bag'):die('位置 ground/fire/bag')
  if item=='coconut_bidon' and where=='fire':die('水壶不能上火')
  if where=='bag' and item!='coconut_bidon':die('空碗已在背包')
  check_slot(where)
- take(item);s['container_seq']=s.get('container_seq',0)+1;id=str(s['container_seq']);vessels()[id]={'item':item,'where':where,'coord':key(),'volume':0.,'quality':None,'ingredient':None,'progress':0.,'ready':False};print('容器编号',id)
+ take(item);s['container_seq']=s.get('container_seq',0)+1;id=str(s['container_seq']);vessels()[id]={'item':item,'where':where,'coord':key(),'site':site,'volume':0.,'quality':None,'ingredient':None,'progress':0.,'ready':False};print('容器编号',id)
 def check_slot(where,exclude=None):
  if where!='fire':return
  c=camp()
@@ -374,11 +391,11 @@ def liquid_tick(h,weather,start):
  for v in vessels().values():
   if v['where']=='bag':continue
   c=s['camps'].get(v['coord'],{})
-  if v['where']=='ground' and v['item']!='coconut_bidon' and weather!='晴' and not (c.get('roof') or c.get('bamboo_shelter')) and not v['ingredient'] and v['quality'] in (None,'water'):
+  if v['where']=='ground' and v['item']!='coconut_bidon' and weather!='晴' and not covered_site(c,v.get('site')) and not v['ingredient'] and v['quality'] in (None,'water'):
    put_water(v,'water',h*(20 if weather=='暴雨' else 10))
   if v['where']=='fire' and v['volume']>0:
    active=max(0,min(h,c.get('fire_until',0)-start))
-   if weather!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):active=0
+   if weather!='晴' and not fire_sheltered(c):active=0
    if active<=0:continue
    if v['quality']!='water' or (v['ingredient'] and not v['ready']):
     v['progress']+=active
@@ -475,7 +492,7 @@ def tick(h,effort=1):
   if q['kind']=='snake':
    for _ in range(min(3,max(1,math.ceil(h/.5)))):poison_bite('snake')
   elif not q.get('bitten'):poison_bite(q['kind']);q['bitten']=True
- if s['weather'] in ('雨','暴雨') and not (camp().get('roof') or camp().get('bamboo_shelter')):s['dirt']=max(0,s['dirt']-h*(1 if s['weather']=='雨' else 2))
+ if s['weather'] in ('雨','暴雨') and not covered_site(camp(),s.get('player_site')):s['dirt']=max(0,s['dirt']-h*(1 if s['weather']=='雨' else 2))
  t=s['stats']; s['time']+=h;s['turn']+=1
  for k,r in [('carb',1.5),('fat',.8),('protein',1),('water',2.4)]:t[k]-=difficulty()['nutrition']*h*r*(.7+.3*effort+(s['parasites']*.18 if k!='water' else 0))
  t['energy']-=h*1.8*effort+s['fever']*h*.2
@@ -518,23 +535,23 @@ def tick(h,effort=1):
 def world_step(h,start):
  liquid_tick(h,s['weather'],start)
  for coord,c in s['camps'].items():
-  if s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')) and c.get('fire_until',0)>start:c['fire_until']=0;c['embers']=True
+  if s['weather']!='晴' and not fire_sheltered(c) and c.get('fire_until',0)>start:c['fire_until']=0;c['embers']=True
   active=max(0,min(h,c.get('fire_until',0)-start))
   smoke_tick(c,coord,start,h,active)
   for q in c.get('sites',[]):
    if q.get('regrow') and not q['buildings'] and not q.get('project') and s['time']>=q['regrow_at']:
     q['terrain']=q.pop('regrow');q.pop('regrow_at')
   if s['time']-h<c.get('fire_until',0)<=s['time']:c['embers']=True;c['fire_until']=0
-  if c.get('fire_until',0)>s['time'] and s['weather'] in ('雨','暴雨') and not (c.get('roof') or c.get('bamboo_shelter')):c['fire_until']=0;c['embers']=True
+  if c.get('fire_until',0)>s['time'] and s['weather'] in ('雨','暴雨') and not fire_sheltered(c):c['fire_until']=0;c['embers']=True
   if c.get('collector'):c['rain']=min(8,c.get('rain',0)+h*(1 if s['weather']!='晴' else .15))
   if c.get('mud_shower') and s['weather']!='晴':c['shower']=min(100,c.get('shower',0)+h*10)
-  if c.get('mud_mixer') and s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):c['mixwater']=min(160,c.get('mixwater',0)+h*20)
+  if c.get('mud_mixer') and s['weather']!='晴' and not sheltered(c,'mud_mixer'):c['mixwater']=min(160,c.get('mixwater',0)+h*20)
   if c.get('mud_filter') and s['weather']!='晴':c['cleanwater']=min(8,c.get('cleanwater',0)+h*.5)
   decay_stock(c.get('ground',{}))
   for site in c.get('sites',[]):decay_stock(site.get('objects',{}))
   for stock in c.get('storage_bins',{}).values():decay_stock(stock)
   for job in c.get('jobs',[]):
-   if job['kind']=='dry' and s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):continue
+   if job['kind']=='dry' and s['weather']!='晴' and not sheltered(c,'dryer'):continue
    if job['kind']=='smoke' and not active:continue
    if job['left']>0:
     job['left']=max(0,job['left']-(active if job['kind']=='smoke' else h))
@@ -602,9 +619,9 @@ if cmd=='blueprints':
  print({b:d for b,d in BUILD.items() if (b not in LOCKED or b in s['unlocked']) and (b!='mud_mixer' or s.get('mud_discovered') or has('mud') or c.get('mud_mixer'))});raise SystemExit
 if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
-if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready']) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
+if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready'],v.get('site')) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
-if cmd=='help':print('season | status 查看季节与营地烟雾暴露');print('food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
 if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
@@ -622,16 +639,22 @@ if s['enemy'] and cmd not in ('fight','flee'):die('先处理威胁')
 if any(hands().values()) and cmd not in ('pickup','drop','stash','retrieve','move','build','craft','harvest','chop','gather','bricks','flee','fight'):die('双手搬运中，先放下材料')
 if s.get('carried_mud') and cmd not in ('deposit_mud','drop_mud','move','flee','fight'):die('手持泥巴，先放入搅拌器或 drop_mud')
 h=.5
-if cmd=='place_container':
+if cmd=='shelter':
+ if i=='outside':s.pop('player_site',None)
+ else:
+  site_at(i);s['player_site']=int(i)
+ h=.05
+elif cmd=='place_container':
  where=args[1] if len(args)>1 else 'ground'
- if i in CAPACITY:new_vessel(i,where)
+ site=ground_site(args[2]) if where=='ground' and len(args)>2 else None
+ if i in CAPACITY:new_vessel(i,where,site)
  else:
   v=vessel(i)
   if where not in ('ground','fire','bag'):die('位置 ground/fire/bag')
   if where=='bag' and v['item']!='coconut_bidon':die('碗不能盛水放入背包')
   if where=='bag' and v['where']!='bag' and weight()+W.get(v['item'],.4)+v['volume']*.01>65:die('背包过重')
   if where=='fire' and v['item']=='coconut_bidon':die('水壶不能上火')
-  check_slot(where,i);v.update(where=where,coord=key())
+  check_slot(where,i);v.update(where=where,coord=key(),site=site)
  h=.1
 elif cmd=='take_container':
  v=vessel(i)
@@ -899,6 +922,7 @@ elif cmd=='gather':
  if i=='iron_ore':tool_use([(PICKS,6)])
  n=r.randint(1,3);s['used'][k]=s['time'];produce({i:n});exposure(1);hazard();h=1
 elif cmd=='move':
+ s.pop('player_site',None)
  d={'N':(0,-1),'S':(0,1),'E':(-1,0),'W':(1,0)}.get(i.upper());
  if not d:die('方向错误')
  x,y=s['x']+d[0],s['y']+d[1]
@@ -972,7 +996,7 @@ elif cmd=='fill':
  die('v0.14 请使用 place_container 和 fill_container / pour；雨水用露天碗自动收集')
 elif cmd=='light':
  if not (c.get('fire') or c.get('stone_ring')) or not any(has(k) for k in FIRETOOLS-{'plank'}):die('需要火堆和取火器')
- if s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter')):die('雨中无法点火')
+ if s['weather']!='晴' and not fire_sheltered(c):die('雨中无法点火')
  if c.get('fire_until',0)>s['time']:die('已经点燃')
  if c.get('embers'):die('先收集余烬')
  tinder_take(i or next((k for k in sorted(TINDER) if has(k)),'tinder'));tool_use([(FIRETOOLS-{'plank'},5)]);c['fire_until']=s['time']+8
@@ -1005,7 +1029,7 @@ elif cmd in ('boil','cook','dry'):
   if i not in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):die('只能烹饪肉或鱼')
   take(i);produce({'cooked_fish' if i in ('fish','fish_fillet') else 'cooked_meat':1})
  else:
-  if not c.get('dryer') or (s['weather']!='晴' and not (c.get('roof') or c.get('bamboo_shelter'))):die('需要干燥架及避雨条件')
+  if not c.get('dryer') or (s['weather']!='晴' and not sheltered(c,'dryer')):die('需要干燥架及避雨条件')
   take('raw_meat');add('dried_meat');h=24
 elif cmd=='sleep':
  try:
