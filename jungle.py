@@ -502,7 +502,7 @@ def liquid_tick(h,weather,start):
      if v['quality']!='water':v['quality']='water';v['progress']=0.;print('一份水已煮沸')
      elif v['ingredient']:v['ready']=True;print('汤已煮好',v['ingredient'])
 def poison_bite(kind):
- limb=rng().choice(LIMBS[2:]);s['wounds'].append({'limb':limb,'type':'venom'});s['fever']+=3 if kind=='snake' else 1.5;s['stats']['health']-=8 if kind=='snake' else 3;print(('蛇' if kind=='snake' else {'spider':'蜘蛛','scorpion':'蝎子'}.get(kind,kind))+'咬伤/蜇伤 '+limb+'；护甲无法阻挡毒伤')
+ limb=rng().choice(LIMBS[2:]);s['wounds'].append({'limb':limb,'type':'venom','expires':s['time']+(6 if kind=='snake' else 3)});s['fever']+=3 if kind=='snake' else 1.5;s['stats']['health']-=8 if kind=='snake' else 3;print(('蛇' if kind=='snake' else {'spider':'蜘蛛','scorpion':'蝎子'}.get(kind,kind))+'咬伤/蜇伤 '+limb+'；护甲无法阻挡毒伤')
 def local_poison():
  q=s.get('poison_threat');return q if q and q['coord']==key() else None
 # v0.16: seeded seasons and smoke exposure, measured in game hours.
@@ -566,7 +566,7 @@ DIFFICULTIES={
  'king':dict(nutrition=1.5,sanity=True,tribes=True,predators=True,environment=True,permadeath=False),
  'green_hell':dict(nutrition=1.5,sanity=True,tribes=True,predators=True,environment=True,permadeath=True)}
 def difficulty():return s.get('difficulty_settings',DIFFICULTIES['welcome'])
-SANITY_DRAIN={'leech':1,'worm':2,'rash':.75,'infection':.5}
+SANITY_DRAIN={'leech':.5,'worm':2,'rash':.75,'infection':.5}
 SANITY_FOOD={'cooked_meat':5,'cooked_fish':5,'dried_meat':3,'honey':5,'canned_food':2,'raw_meat':-5,'capybara_meat':-5,'tapir_meat':-5,'peccary_meat':-5,'fish':-3,'fish_fillet':-3,'spoiled':-5}
 SANITY_FOOD.update({'honey':10,'monstera_fruit':3,'brazil_nut':2,'brazil_kernel':2,'cooked_coconut_flesh':2,'smoked_meat':4})
 for meat in MEAT_TYPES:
@@ -607,7 +607,7 @@ def tick(h,effort=1):
  if a.action not in ('move','hunt','fish','gather','fight','flee','swim'):
   t['sanity']+=max(0,min(h,camp().get('fire_until',0)-(s['time']-h)))*1.5
  if difficulty()['sanity'] and t['sanity']<40:print('似乎听见远处有人低语。')
- if difficulty()['sanity'] and t['sanity']<20 and not s['enemy'] and a.action not in ('fight','flee','sleep'):
+ if difficulty()['sanity'] and t['sanity']<20 and not s['enemy'] and s['time']>=s.get('phantom_cooldown',0) and a.action not in ('fight','flee','sleep'):
   rr=random.Random(f"{s['seed']}:{s['turn']}:hallucination")
   if rr.random()<1-math.exp(-h*(.8 if t['sanity']<=0 else .25)):
    s['enemy']='phantom';print('一个人影突然逼近！必须 fight 或 flee。')
@@ -632,11 +632,16 @@ def tick(h,effort=1):
  for k in t:t[k]=max(0,min(100,t[k]))
  cap=sum(t[k] for k in ('carb','fat','protein','water'))/4
  if t['health']>0:
-  damage=sum({'bleed':2,'venom':3,'infection':2}.get(w,0) for w in wounds)
+  damage=sum({'bleed':2,'infection':2}.get(w,0) for w in wounds)
+   for w in s['wounds']:
+    if w['type']=='venom':
+     w.setdefault('expires',start+6)
+     damage+=3*max(0,min(h,w['expires']-start))/max(h,1e-9)
   if t['water']==0:damage+=3
   rate=-damage if damage else (0 if a.action=='sleep' else 2)
   t['health']+=h*rate
- t['health']=max(0,min(cap,t['health']))
+ s['wounds']=[w for w in s['wounds'] if w['type']!='venom' or w.get('expires',float('inf'))>s['time']]
+  t['health']=max(0,min(cap,t['health']))
  if t['energy']<=0 and a.action!='sleep' and t['health']>0:t['energy']=25;s['time']+=3;s['awake_hours']=0;s['dirt']=min(5,s['dirt']+2);s['wounds'].append({'limb':rng().choice(LIMBS),'type':'worm'});print('昏倒，醒来发现异常。')
  end=s['time'];pos=start
  while pos<end-1e-8:
@@ -1206,13 +1211,14 @@ elif cmd=='treat':
  elif w['type']=='worm':w['type']='bleed';t['sanity']-=2
  elif w['type']=='bleed' and s['dirt']>0 and r.random()<s['dirt']*.12:w['type']='infection';s['fever']+=1;print('脏污导致伤口感染')
  else:s['wounds'].pop(idx)
+ if med=='hand':h=1/12
 elif cmd in ('hunt','fish','fight','flee'):
  if cmd=='fish' and not seasonal_water():die('需要河流')
  if cmd in ('hunt','fish'):name,node=resource_take('game' if cmd=='hunt' else 'fish')
  if cmd=='flee':
   s.pop('poison_threat',None)
   if s['enemy']=='phantom':
-   armor_hit(r.choice(LIMBS),'bleed',10);print('逃离人影时受到真实攻击。')
+   armor_hit(r.choice(LIMBS),'bleed',10);print('逃离人影时受到真实攻击。');s['phantom_cooldown']=s['time']+2
   if s['enemy']=='native':
    targets=[k for k in BUILD if c.get(k)]
    if targets:
@@ -1233,7 +1239,7 @@ elif cmd in ('hunt','fish','fight','flee'):
   if weapon and hit:wear(weapon,1)
   if cmd=='fight' and s['enemy']=='phantom':
    if hit:
-    print('人影在受到一次有效攻击后消散，没有战利品。');s['enemy']=None
+    print('人影在受到一次有效攻击后消散，没有战利品。');s['enemy']=None;t['sanity']=min(100,t['sanity']+5);s['phantom_cooldown']=s['time']+2
    else:
     print('攻击落空，人影反击！');armor_hit(r.choice(LIMBS),'bleed',10)
    h=.1
