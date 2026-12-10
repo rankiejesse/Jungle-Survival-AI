@@ -129,6 +129,28 @@ W.update({'smoked_meat':1.2,'brazil_kernel':.1})
 HARVEST['brazil_nut']={'brazil_kernel':1,'brazil_nut_shell':1}
 FERT.update({'compost':100,'spoiled_coconut_flesh':8,'spoiled_brazil_kernel':4})
 COMPOST.update({'spoiled_meat','spoiled_coconut_flesh','spoiled_brazil_kernel'})
+# v0.24: food values; tuple is carb,fat,protein,water,shelf hours.
+FOOD.update({'nut':(0,15,0,0,72),'coconut_flesh':(10,5,0,0,48),'coconut':(20,10,0,15,48),'monstera_fruit':(25,0,15,0,48),'cassava':(60,0,0,0,48),'malanga':(50,0,0,0,48),'heart_of_palm':(45,0,2,0,48),'water_lily':(5,0,0,0,48),'capybara_meat':(0,25,68,0,20),'tapir_meat':(0,30,100,0,20),'peccary_meat':(0,20,75,0,20),'cooked_cassava':(60,0,0,0,36),'cooked_malanga':(50,0,0,0,36),'cooked_coconut_flesh':(10,5,0,0,28)})
+FOOD_ENERGY={'blue_mushroom':10,'yellow_mushroom':2,'monstera_fruit':10,'cooked_meat':15,'cooked_fish':10,'dried_meat':8,'smoked_meat':10,'cooked_cassava':5,'cooked_malanga':5,'cooked_coconut_flesh':2}
+FOOD_POISON={'cassava':3,'malanga':3}
+MEAT_TYPES={'capybara_meat':((20,68),(18,64),(17,60)),'tapir_meat':((24,80),(22,75),(21,70)),'peccary_meat':((16,60),(15,56),(14,52))}
+PREP_SANITY={'cooked':5,'smoked':4,'dried':3}
+for meat,values in MEAT_TYPES.items():
+ for method,(fat,protein),life,energy in zip(('cooked','smoked','dried'),values,(48,96,124),(15,10,8)):
+  name=method+'_'+meat;FOOD[name]=(0,fat,protein,0,life);SHELF_LIFE[name]=life;FOOD_ENERGY[name]=energy;W[name]=W.get({'cooked':'cooked_meat','smoked':'smoked_meat','dried':'dried_meat'}[method],1)
+for name,life in {'mushroom':28,'blue_mushroom':28,'soursop':16,'cooked_cassava':36,'cooked_malanga':36,'cooked_coconut_flesh':28}.items():SHELF_LIFE[name]=life
+for name in ('cooked_cassava','cooked_malanga','cooked_coconut_flesh'):W[name]=W.get(name.removeprefix('cooked_'),.2)
+RAW_COOKABLE=('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat','cassava','malanga','coconut_flesh')
+def prepared(i,method):
+ if i in MEAT_TYPES:return method+'_'+i
+ if i in ('cassava','malanga','coconut_flesh'):return 'cooked_'+i
+ if i in ('fish','fish_fillet') and method=='cooked':return 'cooked_fish'
+ return method+'_meat'
+def apply_food(i,t):
+ for k,v in zip(('carb','fat','protein','water'),FOOD[i][:4]):t[k]+=v
+ t['energy']+=FOOD_ENERGY.get(i,0);t['sanity']+=SANITY_FOOD.get(i,0)
+ s['food_poison']=s.get('food_poison',0)+FOOD_POISON.get(i,0)
+COMPOST.update(FOOD)
 def expiry(i):
  life=SHELF_LIFE.get(i,FOOD[i][4] if i in FOOD else None)
  return -1 if life is None else s['time']+life
@@ -359,7 +381,7 @@ def armor_hit(limb,kind,damage):
 
 # v0.14: persistent individual liquid containers and local venom hazards.
 CAPACITY={'shell':10,'bowl':10,'coconut_bidon':40}
-SOUPS={'capybara_meat':(0,22,72,15,0),'tapir_meat':(0,26,90,15,0),'peccary_meat':(0,15,65,15,0),'raw_meat':(0,10,40,10,5),'fish':(0,5,25,5,1),'fish_fillet':(0,5,25,5,1),'cassava':(50,0,0,10,0),'malanga':(40,0,0,10,0),'bone':(0,10,15,5,0),'mushroom':(5,0,0,0,0),'blue_mushroom':(2,0,0,10,0),'yellow_mushroom':(5,0,0,0,0),'quassia_flower':(0,0,0,0,0),'tobacco':(0,0,0,0,0),'lily_leaf':(0,0,0,0,0)}
+SOUPS={'capybara_meat':(0,22,72,15,5),'tapir_meat':(0,26,90,15,5),'peccary_meat':(0,15,65,15,5),'raw_meat':(0,10,40,10,5),'fish':(0,5,25,5,1),'fish_fillet':(0,5,25,5,1),'cassava':(50,0,0,10,0),'malanga':(40,0,0,10,0),'bone':(0,10,15,5,0),'mushroom':(5,0,0,0,0),'blue_mushroom':(2,0,0,10,0),'yellow_mushroom':(5,0,0,0,0),'quassia_flower':(0,0,0,0,0),'tobacco':(0,0,0,0,0),'lily_leaf':(0,0,0,0,0)}
 def vessels():return s.setdefault('containers',{})
 def local_vessel(v):return v['where']=='bag' or v.get('coord')==key()
 def vessel(id):
@@ -469,6 +491,9 @@ DIFFICULTIES={
 def difficulty():return s.get('difficulty_settings',DIFFICULTIES['welcome'])
 SANITY_DRAIN={'leech':1,'worm':2,'rash':.75,'infection':.5}
 SANITY_FOOD={'cooked_meat':5,'cooked_fish':5,'dried_meat':3,'honey':5,'canned_food':2,'raw_meat':-5,'capybara_meat':-5,'tapir_meat':-5,'peccary_meat':-5,'fish':-3,'fish_fillet':-3,'spoiled':-5}
+SANITY_FOOD.update({'honey':10,'monstera_fruit':3,'brazil_nut':2,'brazil_kernel':2,'cooked_coconut_flesh':2,'smoked_meat':4})
+for meat in MEAT_TYPES:
+ for method,value in PREP_SANITY.items():SANITY_FOOD[method+'_'+meat]=value
 def exposure(hours):
  if not difficulty()['environment']:return
  biome=cell(s['x'],s['y']);rain=s['weather']!='晴'
@@ -628,7 +653,7 @@ if cmd=='harvestables':print('分解',HARVEST,'斧砍',CHOP,'植被',VEGETATION)
 if cmd=='building':
  print(FUNCTIONS.get(i),BUILD.get(i), '已建',bool(c.get(i)));raise SystemExit
 if cmd=='item':
- print(i,'手持上限',HEAVY.get(i),'重量来源','图鉴' if i in VERIFIED_WEIGHT else '估算','重量',W.get(i,.2),'食物属性',FOOD.get(i),'合成',REC.get(i),'建造',BUILD.get(i),'武器属性',WEAPONS.get(i));raise SystemExit
+ print(i,'手持上限',HEAVY.get(i),'重量来源','图鉴' if i in VERIFIED_WEIGHT else '估算','重量',W.get(i,.2),'食物属性',FOOD.get(i),'精力',FOOD_ENERGY.get(i,0),'理智',SANITY_FOOD.get(i,0),'食物中毒',FOOD_POISON.get(i,0),'合成',REC.get(i),'建造',BUILD.get(i),'武器属性',WEAPONS.get(i));raise SystemExit
 if cmd=='blueprints':
  print({b:d for b,d in BUILD.items() if (b not in LOCKED or b in s['unlocked']) and (b!='mud_mixer' or s.get('mud_discovered') or has('mud') or c.get('mud_mixer'))});raise SystemExit
 if cmd=='locations':
@@ -641,6 +666,8 @@ if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
 if cmd=='animals':print(list(enumerate(c.get('animals',[]))));raise SystemExit
 if cmd=='status':status();raise SystemExit
+if cmd=='food_values':
+ print({k:{'carb':v[0],'fat':v[1],'protein':v[2],'water':v[3],'energy':FOOD_ENERGY.get(k,0),'sanity':SANITY_FOOD.get(k,0),'poison':FOOD_POISON.get(k,0),'shelf_hours':SHELF_LIFE.get(k,v[4])} for k,v in FOOD.items() if not i or i==k});raise SystemExit
 if cmd=='food_timers':print('保质期小时',SHELF_LIFE,'背包剩余小时',freshness(s['bag']),'地面',freshness(c.get('ground',{})),'库存',{k:freshness(v) for k,v in c.get('storage_bins',{}).items()},'加工槽',c.get('jobs',[]),'烹饪槽',c.get('food_slots',[]));raise SystemExit
 if cmd=='bag':print({k:len(v) for k,v in s['bag'].items() if v});print('逐件耐久',durable_items());raise SystemExit
 if cmd=='map':print('每格边长（文字版自定）:',GRID_METERS,'米；已探索:',s['seen']);raise SystemExit
@@ -701,6 +728,7 @@ elif cmd=='drink_container':
  if v['ingredient']:
   ing=v['ingredient'];carb,fat,protein,energy,sanity=SOUPS[ing]
   for k,n in zip(('carb','fat','protein','energy','sanity'),(carb,fat,protein,energy,sanity)):t[k]+=n
+  if ing=='bone':s['food_poison']=max(0,s.get('food_poison',0)-3)
   if ing in ('quassia_flower','bone'):s['fever']=max(0,s['fever']-(5 if ing=='quassia_flower' else 3))
   if ing in ('tobacco','lily_leaf'):s['wounds']=[w for w in s['wounds'] if w['type']!='venom']
   if ing in ('mushroom','blue_mushroom'):s['parasites']=max(0,s['parasites']-(1 if ing=='mushroom' else 2))
@@ -855,18 +883,19 @@ elif cmd in ('smoke','start_dry','charcoal','smelt'):
   take(i)
  elif kind=='charcoal':pay({'stick':8,'tinder':1})
  else:pay({'iron_ore':1,'charcoal':3})
- jobs.append({'kind':kind,'left':{'dry':24,'smoke':8,'charcoal':12,'smelt':6}[kind]})
+ jobs.append({'kind':kind,'item':prepared(i,'dried' if kind=='dry' else 'smoked') if kind in ('dry','smoke') else None,'left':{'dry':24,'smoke':8,'charcoal':12,'smelt':6}[kind]})
 elif cmd=='eat_rack':
  job=next((j for j in c.get('jobs',[]) if j['kind']==i and j['left']<=0 and i in ('dry','smoke')),None)
  if not job:die('没有可食用成品')
- out='dried_meat' if i=='dry' else 'smoked_meat'
- for k,v in zip(('carb','fat','protein','water'),FOOD[out][:4]):t[k]+=v
- t['sanity']+=3;c['jobs'].remove(job);h=.15
+ out=job.get('item') or ('dried_meat' if i=='dry' else 'smoked_meat')
+ if job.get('finished_at',s['time'])+SHELF_LIFE[out]<=s['time']:die('成品已腐败，请收取清理')
+ apply_food(out,t); c['jobs'].remove(job);h=.15
 elif cmd=='collect_job':
  jobs=c.get('jobs',[]);job=next((j for j in jobs if j['kind']==i and j['left']<=0),None)
  if not job:die('尚未完成')
  out,n={'dry':('dried_meat',1),'smoke':('smoked_meat',1),'charcoal':('charcoal',5),'smelt':('melted_iron',1)}[i]
  if i in ('dry','smoke'):
+  out=job.get('item') or out
   end=job.get('finished_at',s['time'])+SHELF_LIFE[out]
   if not receive('spoiled_meat' if end<=s['time'] else out,[-1 if end<=s['time'] else end]):die('背包满')
  else:
@@ -986,10 +1015,10 @@ elif cmd in ('craft','build'):
 elif cmd=='eat':
  if i not in FOOD and not i.startswith('spoiled'):die('不可食用')
  take(i)
- t['sanity']+=SANITY_FOOD.get(i,0)
+ if i.startswith('spoiled'):t['sanity']-=5
  if i.startswith('spoiled'):s['food_poison']=s.get('food_poison',0)+3
  else:
-  for k,v in zip(('carb','fat','protein','water'),FOOD[i][:4]):t[k]+=v
+  apply_food(i,t)
   if i=='coconut':produce({'shell':2})
   if i=='brazil_nut':produce({'brazil_nut_shell':1})
   if i in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):s['parasites']+=1
@@ -1016,11 +1045,11 @@ elif cmd=='light':
  tinder_take(i or next((k for k in sorted(TINDER) if has(k)),'tinder'));tool_use([(FIRETOOLS-{'plank'},5)]);c['fire_until']=s['time']+8
 elif cmd=='cook_slot':
  if c.get('fire_until',0)<=s['time']:die('需要燃烧的火堆')
- if i not in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):die('需要生肉或鱼')
+ if i not in RAW_COOKABLE:die('需要生肉或鱼')
  slots=c.setdefault('food_slots',[])
  used=sum(v.get('where')=='fire' and v.get('coord')==key() for v in s.get('containers',{}).values())
  if len(slots)+used >= (4 if c.get('stone_ring') or c.get('grill') else 2):die('烹饪槽满')
- take(i);slots.append({'item':'cooked_fish' if i in ('fish','fish_fillet') else 'cooked_meat','left':.25});h=.25
+ take(i);slots.append({'item':prepared(i,'cooked'),'left':.25});h=.25
 elif cmd in ('collect_cooked','eat_cooked'):
  slots=c.get('food_slots',[])
  try:idx=int(i);slot=slots[idx];assert idx>=0
@@ -1030,8 +1059,7 @@ elif cmd in ('collect_cooked','eat_cooked'):
  if cmd=='collect_cooked':
   if not add(out):die('背包满')
  else:
-  for k,v in zip(('carb','fat','protein','water'),FOOD[out][:4]):t[k]+=v
-  t['sanity']+=5
+  apply_food(out,t)
  slots.pop(idx);h=.15
 elif cmd in ('boil','cook','dry'):
  if cmd!='dry' and c.get('fire_until',0)<=s['time']:die('需要燃烧的火堆')
@@ -1040,11 +1068,13 @@ elif cmd in ('boil','cook','dry'):
   if quality not in WATERS[1:] or not has('bowl'):die('需要容器及待净化水')
   take(quality);add('water')
  elif cmd=='cook':
-  if i not in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):die('只能烹饪肉或鱼')
-  take(i);produce({'cooked_fish' if i in ('fish','fish_fillet') else 'cooked_meat':1})
+  if i not in RAW_COOKABLE:die('只能烹饪肉或鱼')
+  take(i);produce({prepared(i,'cooked'):1})
  else:
   if not c.get('dryer') or (s['weather']!='晴' and not sheltered(c,'dryer')):die('需要干燥架及避雨条件')
-  take('raw_meat');add('dried_meat');h=24
+  i=i or 'raw_meat'
+  if i not in ('raw_meat',*MEAT_TYPES):die('需要生肉')
+  take(i);produce({prepared(i,'dried'):1});h=24
 elif cmd=='sleep':
  try:
   if i=='until':
