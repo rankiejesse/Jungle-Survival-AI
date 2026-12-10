@@ -512,7 +512,7 @@ def tick(h,effort=1):
  if not difficulty()['sanity']:t['sanity']=100
  if not difficulty()['environment']:s['wounds']=[];s['parasites']=0;s['fever']=0;t['health']=100;t['energy']=100
  if not difficulty()['nutrition']:t.update(dict.fromkeys(('carb','fat','protein','water'),100))
- # v0.21: health regeneration and ongoing damage use game hours.
+ # v0.22: health regeneration and ongoing damage use game hours.
  wounds=[w['type'] for w in s['wounds']]
  for w in s['wounds']:
   if w['type']=='bleed' and s['dirt']>=3 and rng().random()<.15*h:w['type']='infection'
@@ -523,7 +523,7 @@ def tick(h,effort=1):
  if t['health']>0:
   damage=sum({'bleed':2,'venom':3,'infection':2}.get(w,0) for w in wounds)
   if t['water']==0:damage+=3
-  rate=-damage if damage else (4 if a.action=='sleep' else 2)
+  rate=-damage if damage else (0 if a.action=='sleep' else 2)
   t['health']+=h*rate
  t['health']=max(0,min(cap,t['health']))
  if t['energy']<=0 and a.action!='sleep' and t['health']>0:t['energy']=25;s['time']+=3;s['awake_hours']=0;s['dirt']=min(5,s['dirt']+2);s['wounds'].append({'limb':rng().choice(LIMBS),'type':'worm'});print('昏倒，醒来发现异常。')
