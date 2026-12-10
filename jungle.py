@@ -492,7 +492,7 @@ def tick(h,effort=1):
  for k in t:t[k]=max(0,min(100,t[k]))
  cap=sum(t[k] for k in ('carb','fat','protein','water'))/4
  if t['water']==0:t['health']-=h*3
- else:t['health']+=h*.3
+ elif t['health']>0:t['health']+=h*.3
  t['health']=max(0,min(cap,t['health']))
  if t['energy']<=0:t['energy']=25;s['time']+=3;s['awake_hours']=0;s['dirt']=min(5,s['dirt']+2);s['wounds'].append({'limb':rng().choice(LIMBS),'type':'worm'});print('昏倒，醒来发现异常。')
  end=s['time'];pos=start
@@ -1031,7 +1031,8 @@ elif cmd in ('hunt','fish','fight','flee'):
  if cmd=='fish' and not seasonal_water():die('需要河流')
  if cmd=='flee':
   s.pop('poison_threat',None)
-  if s['enemy']=='phantom':t['health']-=5;print('逃离人影时受伤。')
+  if s['enemy']=='phantom':
+   armor_hit(r.choice(LIMBS),'bleed',10);print('逃离人影时受到真实攻击。')
   if s['enemy']=='native':
    targets=[k for k in BUILD if c.get(k)]
    if targets:
@@ -1049,19 +1050,25 @@ elif cmd in ('hunt','fish','fight','flee'):
   if weapon:
    if weapon in BOWS:take('arrow')
    wear(weapon,5)
-  if r.random()<chance or (cmd=='fight' and s['enemy']=='phantom'):
-   if cmd=='fight' and s['enemy']=='phantom':print('人影在受到攻击后消散，没有战利品。')
-   elif cmd=='fish':produce({'fish':2})
+  hit=r.random()<chance
+  if cmd=='fight' and s['enemy']=='phantom':
+   if hit:
+    print('人影在受到一次有效攻击后消散，没有战利品。');s['enemy']=None
+   else:
+    print('攻击落空，人影反击！');armor_hit(r.choice(LIMBS),'bleed',10)
+   h=.1
+  elif hit:
+   if cmd=='fish':produce({'fish':2})
    elif cmd=='hunt' or s['enemy'] in ('jaguar','anteater'):
     species=r.choice(['capybara','tapir','peccary','armadillo']) if cmd=='hunt' else s['enemy'];c.setdefault('carcasses',[]).append({'species':species,'expires':s['time']+20});print('尸体',species,'使用 butcher')
    elif cmd=='fight' and s['enemy']=='native':
     loot=r.choice(['tribal_spear','tribal_bow','tribal_axe']);ground().setdefault(loot,[]).append(encode_dur(100));print('击败野人，地面战利品',loot,'耐久100%')
    print('成功')
   else:print('失败');
-  if cmd=='fight':
-   if s['enemy']!='phantom' and r.random()>.4:armor_hit(r.choice(LIMBS),'bleed',10)
+  if cmd=='fight' and s['enemy'] not in ('phantom',None):
+   if r.random()>.4:armor_hit(r.choice(LIMBS),'bleed',10)
    s['enemy']=None
-  h=2
+  if cmd!='fight' or h!=.1:h=2
 elif cmd=='torch':
  if not has('torch') or not any(has(k) for k in FIRETOOLS-{'plank'}):die('需要火把和取火器')
  tinder_take(i or next((k for k in sorted(TINDER) if has(k)),'tinder'));tool_use([(FIRETOOLS-{'plank'},5)]);wear('torch',3);s['torch_until']=s['time']+3
