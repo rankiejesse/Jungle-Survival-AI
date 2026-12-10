@@ -1,0 +1,68 @@
+# 雨林求生 v0.13
+非官方原创文字改编，游戏数值不是现实生存指南。Python 3 标准库。
+
+运行 `python jungle.py --save player.json new`，之后每次使用相同 --save 路径。`help` 列出命令，`look` 查看资源，`recipes` 查看配方，`bag` 查看背包，`inspect` 检查伤口。查询不耗时。行动自动存档；死亡后不可继续普通行动；非永久死亡难度可用 recover 恢复到最近一次安全床铺睡眠后的检查点。不要读取或编辑存档内部数据来作弊。跨会话需要保存并重新载入 JSON。
+
+四项营养、生命、精力、理智均为0–100。营养不足降低生命上限；耗尽会损血。地图为40–52W、20–32S的程序生成网格，起点46W26S。每格有不同资源，采集后8小时再生。天气每6小时可能变化。正常负重50kg。食物按游戏时间腐坏。雨会灭无顶火堆。睡地面可能生虫。伤口需 inspect 后 treat 编号 药品；寄生虫可用游戏内 mushroom 缓解。游戏内虚构规则不可用于现实。
+
+建议挑战：活过30天，建立床、屋顶、火堆、集水器、种植箱和陷阱的营地（自定目标，本版无强制结局）。
+
+参考： https://greenhell.fandom.com/wiki/Stats ; https://greenhell.fandom.com/wiki/Consumables ; https://greenhell.fandom.com/wiki/Cooking ; https://greenhell.fandom.com/wiki/Beginner_Guide ; https://greenhell.fandom.com/wiki/Hydration 。机制参考，配方、概率、地图和时间均为简化设计。尚无剧情、多人、完整动物种类、金属加工或原版地图。初版仅进行了启动、采集和查询冒烟测试。
+
+## v0.2 更新（覆盖前文冲突规则）
+基础负重50kg，超过后移动变慢，65kg硬上限为本作设计。生命上限为四项营养平均值（本作近似模型），仅缺水直接扣血。寄生虫加速三项食物营养消耗，不加速水分。mushroom 为橙菇减1，blue_mushroom 与 soursop 减2。蛇、蜘蛛毒伤，野人、美洲豹、食蚁兽遭遇；逃离野人时可能损坏营地建筑。概率为本作设计。
+制作 torch、drill 后执行 torch 点火（消耗 tinder，持续3小时），queen 捕获女王蜂，ants 采蚁；build beehive 后 colonize，约24小时产一份 honey，采蜜需点火把。
+养殖：build pen，craft blowpipe、dart（需要 frog），capture capybara/tapir/peccary/anteater/armadillo 消耗箭和绳，随机性别；feed leaf/banana/crop/nut、water_animals water/dirty_water、clean、pet、breed。成年异性同种且状态良好可繁殖，最多6只。食水耗尽死亡。当前捕获与饲养简化为同地块操作，尚未实现自动繁殖、独立运输、动物疾病、真实物种分布或完整护甲系统。旧存档兼容，首次行动按新生命上限计算。
+参考：https://greenhell.fandom.com/wiki/Parasites ; https://greenhell.fandom.com/wiki/Animal_Husbandry ; https://greenhell.fandom.com/wiki/Queen_Bee ; https://greenhell-game.com/728/ 。
+
+## v0.3 扩展
+地图扩展为25–53W、16–33S。到达特殊地点自动解锁蓝图；旧存档按已探索坐标迁移。`locations` 查询攻略坐标，`blueprints` 查询已解锁建筑材料，`item ITEM` 查询物品，`recipes` 查询全部配方。`build ITEM stage` 分批投入材料。新增武器配方及简化耐久（每次战斗消耗5），同类武器暂共享耐久记录。新增竹材、泥土、叶类及部分食物。部分建筑目前仅可建造，尚无专属功能；部分材料和数值为文字版自定，并非完整原版数据库。
+参考：https://greenhell.fandom.com/wiki/Blueprints 、https://greenhell.fandom.com/wiki/Building
+
+## v0.4 建筑功能
+资料：https://greenhell.fandom.com/wiki/Building 、Mud_Mixer、Mud_Water_Filter、Water_Trough、Animal_Husbandry、Beehive（同站）。
+`building ITEM` 查询作用。`fuel ITEM` 添柴；`filter_water` 净化一份脏水；`draw_water mud_filter/collector` 取水；`shower` 洗澡。`mixwater water/dirty_water` 加25单位水，`mix` 消耗2泥土1灰烬160水，`bricks` 每次取一块，共6块。`start_dry ITEM`、`smoke ITEM`、`charcoal`、`smelt` 启动加工，`collect_job dry/smoke/charcoal/smelt` 收取。`arm_trap TYPE [BAIT]` 设置陷阱，12小时后 `collect_trap TYPE`。`water_plot`、`fertilize` 管理作物；`fill_trough ITEM` 储存饲料或饮水。蜂蜜每4小时积累一份。框架支撑墙和屋顶；墙优先承受野人破坏。分类架支持 stash/retrieve。加工时间、容量、概率为文字版平衡值，并非全部原版精确数值。旧指令仍保留，部分旧逻辑与新增流程并存。尚无完整多层建筑、独立建筑耐久、自动繁殖、烹饪槽位模拟。
+
+## v0.5 动物养殖
+`animal_food` 查询食槽填充量；`leaf_pile palm_leaf` 或 `leaf_pile banana_leaf` 分解叶片；`feed ITEM` / `fill_trough ITEM` 添加饲料，`water_animals water` 或 `dirty_water` 加水。`animals` 查询编号、状态；`pet INDEX` 抚摸；`name_animal INDEX NAME` 命名；`clean` 清理粪便。食槽配方木棍6、绳索4、木板4。水槽露天遇雨补水。动物每小时自动进食、饮水、积累粪便，卫生差会患病，清理后恢复。水豚、西貒、貘自动繁殖，妊娠分别72、72、96小时，成年48小时；信任双方至少95且一方100。围栏容量6。食蚁兽和犰狳暂不繁殖。未知饲料填充值、幼崽成长时间（西貒除外）、疾病阈值及容量为简化设计。暂未实现跟随、跨营地运输及活体陷阱捕获。
+参考：https://greenhell.fandom.com/wiki/Animal_Husbandry 和 https://greenhell.fandom.com/wiki/Feeding_Trough
+
+## v0.6 种植系统
+参考：https://greenhell.fandom.com/wiki/Plant_Cultivation 、https://greenhell.fandom.com/wiki/Small_Planting_Box 、https://greenhell.fandom.com/wiki/Large_Planting_Box 、https://wikiwiki.jp/grehell/農業 。
+`crops` 查询15类作物（种子、种植箱、产物、产量、首次成熟小时、再结果小时，0表示需重新播种）及肥料表；`plots` 查看当前营地各箱编号。`build plot` / `build large_plot` 可重复建造，每箱独立。`seed banana` 等分解果实或药草，`dry_seed ITEM` 干燥花或浆果，12小时后 `collect_seed` 收取；`plant banana 0` 在0号大箱播种香蕉；`water_plot 0 water` 或 `dirty_water` 浇水；`fertilize 0 animal_dung` 施肥；`harvest 0` 收获；一次性作物收获后 `till 0` 翻土。无水暂停生长，不枯死；露天雨水补水，肥料可选并随生长消耗。果树反复结果，药草、根茎、木材等需再播种。腐烂植物按种类提供不同肥效，腐肉不能直接施肥，可投入堆肥箱。`build composter` 后 `compost_add ITEM` 五份有机物装满，24小时后 `compost_collect` 取两份堆肥。作物生长时间、部分产量、堆肥配方及加工时间为文字版平衡值，不保证与原版一致。旧单箱状态在读取时迁移，原存档文件不主动改动。
+
+## v0.7 采收、火、泥巴、占地与树屋（覆盖前文冲突规则）
+`harvestables` 查看分解、斧砍、植被收获表；`harvest log` 得木棍4、木板1，`chop log` 得长木棍2、木板1。长木棍→木棍2，木棍→小木棍2，长竹→竹棍2，大石头→石头3，木炭→灰烬1，泥砖→空模3，棕榈叶→小叶堆1；小叶堆12小时后在背包或公共地面干燥成引火物。斧砍需斧头并消耗耐久。`clear INDEX` 砍伐或清理地块并收获资源，未占地的植被72小时再生（自定值）。`ground` 查看公共地面物品及动物尸体；`drop ITEM` / `pickup ITEM` 保留实际物品和腐败时间，超出负重的加工产物落地。`drop ITEM INDEX` 把物品放在指定空地并阻挡建筑，`pickup ITEM INDEX` 取回。`butcher SPECIES` 使用刀具或斧头处理猎物尸体，获得对应肉骨；尸体20小时后仅剩骨、蛆虫（自定值）。鱼可分解鱼肉与鱼骨，腐肉可收获蛆虫。肉类烹饪目前仍合并为通用熟肉。
+`light [TINDER]` 用取火器、引火物点燃火堆；`torch [TINDER]` 点燃火把；`fuel ITEM` 添加燃料；`extinguish water/dirty_water` 消耗一份水灭火，`extinguish torch` 熄灭火把；火烧尽、雨淋或主动浇灭后用 `fire remains` 取余烬（灰烬1、木炭2，简化值）。`take_mud` 在河边手持一份泥，首次解锁泥砖搅拌器；`drop_mud` 丢弃泥（消失）；`deposit_mud` 放入搅拌器，累计2份后配合灰烬和水 `mix`。手持泥时限制其他行动，旧背包里的泥仍可用于搅拌。
+`sites` 查询本坐标地块编号、地形、已建建筑、施工中蓝图及物品；`build ITEM INDEX` 在指定地块施工，`build ITEM stage INDEX` 分批投入材料并保留占地。普通设施不能建在植被、岩石、水面或已占地处；无编号则自动寻找合适位置。水上仅可直接建浮架或水域陷阱，其他设施须先建浮架再建地板；树屋框架仅巨树、树平台仅大树；框架可附加墙、屋顶、地板；泥墙须有木墙。新增木/竹树屋、木/竹树平台、浮架、三角浮架、爬绳、连接桥、梯子。`climb INDEX` 攀上完成的爬绳/梯子，`cross INDEX` 经连接桥去另一树平台，`descend` 返回地面。既有营地首次使用地块时迁移旧建筑，旧存档不主动覆盖。
+限制：地块是抽象空间而非连续3D地图；每个坐标的生产设施仍共享营地状态，遮雨、睡眠、战斗等尚未逐地块区分；暂不支持真实三层建筑、逐楼层物品管理和任意桥的几何连接。树屋配方参考社区资料，梯子、爬绳、连接桥等部分材料及砍伐产量、燃烧和再生时间使用自定平衡值。指定地块放置物品的腐败尚未独立推进。测试使用独立临时存档，不修改正式游戏存档。
+参考：https://greenhell-game.com/792/ 、https://greenhell.fandom.com/wiki/Log 、https://greenhell.fandom.com/wiki/Stick 、https://greenhell.fandom.com/wiki/Bamboo 、https://greenhell.fandom.com/wiki/Mud 、https://greenhell.fandom.com/wiki/Mud_Mixer 、https://greenhell.fandom.com/wiki/Small_Fire 、https://greenhell.fandom.com/wiki/Small_Leaf_Pile 、https://greenhell.fandom.com/wiki/Blueprints 、https://wikiwiki.jp/grehell/建築/骨組み 、https://greenhell.fandom.com/wiki/Collared_Peccary 。
+
+## v0.8 搬运、负重和收纳（覆盖前文）
+- 背包正常负重50kg，文字版保留65kg绝对拾取上限（非原版确认值）；超过50kg移动减速。手持物品独立于背包重量。木棍/竹棍共10，小木棍10，绳索10；武器工具4、刀具1、木板/取火器共4。未模拟二维背包格子。
+- 手持同类：原木/竹原木3、长木棍/长竹棍5、香蕉叶/棕榈叶5、大石/青椰子/泥砖1；河泥1且用专门指令。未确认的搬运数量为暂定值。不能混拿不同重物。采伐溢出物品落地，可批量拾取。施工和合成可直接消耗手持材料。
+- `carry_rules` 查询搬运规则；`item ITEM` 查询重量及图鉴/估算标签；`storage` 查询独立库存；`pickup log ground 3`、`drop log ground 3`、`stash log stand_log 3`、`retrieve log stand_log 3`。默认数量1。施工使用 `build ITEM stage INDEX`。
+- 原木架20（木/竹合计），长棍架20（木/竹合计），木棍架40（木/竹合计），小木棍架50，绳架30，叶架香蕉叶和棕榈叶各30，小篮40件（石、骨、木板、木炭、黑曜石、矿石），大篮混装按20大石/50青椰子/8泥砖的比例计算，武器架9，普通及悬挂货架各9件，箱子50kg且100件（文字版近似），箱子拒绝武器及手持物。各设施每坐标各一座，独立库存。食物存放不停止腐败。新版原版架容量可能不同，采用可查旧图鉴与暂定值。旧存档违规背包大件和旧共享库存迁移到当地地面，不删除。
+- 已确认的重量参考 https://greenhell.fandom.com/wiki/Items 和 https://greenhell.fandom.com/wiki/Consumables ；背包 https://greenhell.fandom.com/wiki/Inventory ；新版收纳 https://greenhell-game.com/1075/ 。未核实的重量标为估算（无专门值时0.2kg）。
+
+## v0.9 难度
+`python jungle.py --save player.json new welcome` 创建普通难度；`difficulties` 列出预设，`difficulty` 查询当前档。预设 tourist / walk / welcome / king / green_hell。custom 可在开档时指定 nutrition=0/.5/1/1.5、sanity/tribes/predators/environment/permadeath=0/1。旧档默认 welcome。难度没有修改命令。营养倍率和遭遇概率为文字版自定，普通难度不变。非永久死亡模式在安全床铺睡眠后创建恢复点（recover），绿色地狱不可恢复。游客关闭营养、理智及环境伤害模拟。理智和敌人机制仍为简化版。参考 https://greenhell.fandom.com/wiki/Difficulty_Levels 。
+
+## v0.10 工具用途
+`tool_uses` 查询用途及持有工具耐久；`clear INDEX [TOOL]` 可指定工具，刀具可砍小树、灌木、棕榈叶、香蕉树、竹丛，大树仍用斧或低效率镐。`chop ITEM [TOOL]` 可用刀、斧、镐加工；`butcher SPECIES [BLADE]` 必须有刀并消耗耐久。`gather iron_ore` 要求镐。`knock_coconut small_stone` 或指定弓/矛，打落两枚青椰子，8小时刷新（文字版设定）；弓消耗箭，石头消耗一枚。`demolish INDEX BUILDING [AXE]` 拆除结构件，不返还材料，支撑件须最后拆除；暂不支持拆除功能设施。保留旧 axe 配方，新增独立简易 stone_axe（小石+木棍）、stone_pickaxe（木棍+石刀+绳）、four_pronged_spear（四叉矛，简化配方）。四叉矛捕鱼有额外成功率。鱼骨可治疗皮下虫。点火支持持有的不同取火器。耐久扣减和捕鱼概率是文字版数值；未模拟投掷轨迹、回收箭矛、逐件工具耐久、真实挖矿洞穴及完整拆除库存迁移。时间参数和正式存档不变。参考 https://greenhell.fandom.com/wiki/Blades 、https://greenhell.fandom.com/wiki/Stone_Blade 、https://greenhell.fandom.com/wiki/Stone_Pickaxe 、https://greenhell.fandom.com/wiki/Beginner_Guide 、https://www.reddit.com/r/GreenHell/comments/1hbpu0u/starter_guide_for_new_players/ 。
+
+## v0.11 制作熟练度及逐件耐久
+`skills` 查询通用制作次数、各物品制作次数和下一件预计初始耐久；`bag` / `tool_uses` 显示逐件耐久。制作初始耐久=基础值（25–55，普通工具30）+通用制作次数整除3+同类制作次数×3，上限100；成功制作后才计数。公式为文字版自定，并非原版精确公式。每件工具的耐久与物品绑定，存取、放下、拾取不重置，默认使用同类中耐久最高的一件，归零仅销毁该件。旧存档共享耐久迁移至各件；旧地面或库存中没有记录的工具按100处理。击败野人后随机掉落部落矛、部落弓或部落斧之一，耐久100%，需从地面拾取；部落斧可砍树，部落弓需箭。点火也消耗取火器耐久。尚未实现不同野人职业对应战利品、护甲逐次受击损耗、全部工具用途磨损、地面自然损耗；部落武器概率及重量为自定。参考 https://greenhell.fandom.com/wiki/Crafting_(skill) 、https://greenhell.fandom.com/wiki/Tribal_Axe 、https://greenhell.fandom.com/wiki/Tribal_Bow 。时间流速和正式存档不变。
+
+## v0.12 四肢护甲、卫生和水质
+参考 https://greenhell.fandom.com/wiki/Armor 、https://greenhell.fandom.com/wiki/Crafting 、https://greenhell.fandom.com/wiki/Dirt 、https://greenhell.fandom.com/wiki/Water 、https://greenhell.fandom.com/wiki/Parasites 。`armor` 查看配方、四肢装备；`equip_armor leaf_armor left_arm` 装备，`unequip_armor left_arm` 卸下；部位 left_arm/right_arm/left_leg/right_leg。叶甲、木甲、竹甲、骨甲、犰狳甲、金属甲独立制作和记录耐久，装备仍计负重，只有穿戴才防护。相应部位遇撕裂或皮疹时概率阻挡并消耗耐久，归零损坏；毒伤、水蛭和皮下虫不由护甲阻挡。犰狳尸体产甲壳；金属甲片使用熔铁、空模、木棍简化制作。防护概率、消耗、金属加工及未核实重量为文字版自定。
+脏污0–5，尸体采收增加2，拾取重物、搬运、采泥、泥泞移动增加脏污。晴天不自行降低，露天雨每小时减1、暴雨减2（自定），有营地屋顶则不自动去污；`wash` 在河边洗净，`shower` 使用淋浴器。脏手进食概率感染寄生虫，脏污治疗流血伤口可能感染。`water_quality` 查询当地水质；河流固定随机为污水或不卫生水（地图简化）；`fill river` 用碗收取当地水，`fill rain` 取收集的清洁雨水；`drink water/unsafe_water/dirty_water/river/rain` 饮用，污水增加2寄生虫，不卫生水45%概率增加1（自定）；`boil unsafe_water` 或 `boil dirty_water` 在燃烧火堆旁用碗煮沸；`filter_water unsafe_water` 或 `filter_water dirty_water` 净化。三类水可用于浇灌、搅泥、喂动物和灭火。容器容量与水源种类仍简化，尚未实现逐地块遮雨、游泳清洗和完整水质混装。时间流速、正式存档不变。
+
+
+## v0.13 卫生、水蛭与理智（覆盖旧规则）
+- 普通拾取、采集、搬木材不固定加脏污；采尸+2，采泥+1，搅泥+2，取泥砖每块+.5，手持泥料或雨天泥泞河岸移动+1，地面睡眠每小时+.3，昏倒+2；上限5。雨水沿用露天去污规则，wash/swim 可清零；游泳会判定水蛭。
+- move/gather/swim 按地形、天气、暴露时长独立判定水蛭，森林/果树林/河岸/山地每小时风险率 .12/.10/.22/.035，雨天乘1.5；一次1–3条，随机四肢，inspect 后 treat INDEX hand 逐条拔除。
+- 新档理智100。基础损耗每小时.2，水蛭每条1，皮下虫每处2，皮疹每处.75，感染每处.5，寄生虫每个.5，失眠每级.5；高难度损耗乘1.5。连续清醒24小时开始失眠，之后每8小时升一级（最多5），睡眠每2小时减一级。地上睡眠每小时理智-.5，床上+2；营地火堆附近非外出行动每小时+1.5；熟肉、熟鱼、蜂蜜+5，干肉+3，生肉-5等。蛆虫清创-3，蚂蚁闭合伤口-2，挑皮下虫-2。
+- 理智低于40出现幻听，低于20可能遭遇幻象，0时风险进一步增加；幻象受到攻击消散，不掉战利品，逃离可能受伤。关闭理智的难度不会触发。阈值参考社区攻略，Wiki 明确描述0理智幻觉，具体概率和小时倍率均为文字版自定。
+- hygiene 查看卫生/理智/失眠；swim 在河流游泳。叶床仍有较低皮下虫风险，高架原木床无此风险，火堆减半风险。
+- 参考：https://greenhell.fandom.com/wiki/Dirt ; https://greenhell.fandom.com/wiki/Leeches ; https://greenhell.fandom.com/wiki/Sanity ; https://greenhell.fandom.com/wiki/Worms ; https://steamcommunity.com/sharedfiles/filedetails/?id=2160645325 。
