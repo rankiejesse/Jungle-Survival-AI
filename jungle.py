@@ -130,15 +130,16 @@ HARVEST['brazil_nut']={'brazil_kernel':1,'brazil_nut_shell':1}
 FERT.update({'compost':100,'spoiled_coconut_flesh':8,'spoiled_brazil_kernel':4})
 COMPOST.update({'spoiled_meat','spoiled_coconut_flesh','spoiled_brazil_kernel'})
 # v0.24: food values; tuple is carb,fat,protein,water,shelf hours.
-FOOD.update({'nut':(0,15,0,0,72),'coconut_flesh':(10,5,0,0,48),'coconut':(20,10,0,15,48),'monstera_fruit':(25,0,15,0,48),'cassava':(60,0,0,0,48),'malanga':(50,0,0,0,48),'heart_of_palm':(45,0,2,0,48),'water_lily':(5,0,0,0,48),'capybara_meat':(0,25,68,0,20),'tapir_meat':(0,30,100,0,20),'peccary_meat':(0,20,75,0,20),'cooked_cassava':(60,0,0,0,36),'cooked_malanga':(50,0,0,0,36),'cooked_coconut_flesh':(10,5,0,0,28)})
+FOOD.update({'nut':(0,15,0,0,72),'coconut_flesh':(5,10,0,0,48),'coconut':(10,20,0,15,48),'orange_fruit':(6,0,0,8,16),'monstera_fruit':(25,0,15,0,48),'cassava':(60,0,0,0,48),'malanga':(50,0,0,0,48),'heart_of_palm':(45,0,2,0,48),'water_lily':(5,0,0,0,48),'capybara_meat':(0,25,86,0,20),'tapir_meat':(0,30,100,0,20),'peccary_meat':(0,20,75,0,20),'cooked_cassava':(60,0,0,0,36),'cooked_malanga':(50,0,0,0,36),'cooked_coconut_flesh':(5,10,0,0,28)})
 FOOD_ENERGY={'blue_mushroom':10,'yellow_mushroom':2,'monstera_fruit':10,'cooked_meat':15,'cooked_fish':10,'dried_meat':8,'smoked_meat':10,'cooked_cassava':5,'cooked_malanga':5,'cooked_coconut_flesh':2}
 FOOD_POISON={'cassava':3,'malanga':3}
+FOOD_PARASITES={'mushroom':-1,'blue_mushroom':-2,'soursop':-2,**dict.fromkeys(('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'),1)}
 MEAT_TYPES={'capybara_meat':((20,68),(18,64),(17,60)),'tapir_meat':((24,80),(22,75),(21,70)),'peccary_meat':((16,60),(15,56),(14,52))}
 PREP_SANITY={'cooked':5,'smoked':4,'dried':3}
 for meat,values in MEAT_TYPES.items():
  for method,(fat,protein),life,energy in zip(('cooked','smoked','dried'),values,(48,96,124),(15,10,8)):
   name=method+'_'+meat;FOOD[name]=(0,fat,protein,0,life);SHELF_LIFE[name]=life;FOOD_ENERGY[name]=energy;W[name]=W.get({'cooked':'cooked_meat','smoked':'smoked_meat','dried':'dried_meat'}[method],1)
-for name,life in {'mushroom':28,'blue_mushroom':28,'soursop':16,'cooked_cassava':36,'cooked_malanga':36,'cooked_coconut_flesh':28}.items():SHELF_LIFE[name]=life
+for name,life in {'mushroom':28,'blue_mushroom':28,'soursop':16,'orange_fruit':16,'yellow_mushroom':28,'cooked_cassava':36,'cooked_malanga':36,'cooked_coconut_flesh':28}.items():SHELF_LIFE[name]=life
 for name in ('cooked_cassava','cooked_malanga','cooked_coconut_flesh'):W[name]=W.get(name.removeprefix('cooked_'),.2)
 RAW_COOKABLE=('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat','cassava','malanga','coconut_flesh')
 def prepared(i,method):
@@ -381,7 +382,7 @@ def armor_hit(limb,kind,damage):
 
 # v0.14: persistent individual liquid containers and local venom hazards.
 CAPACITY={'shell':10,'bowl':10,'coconut_bidon':40}
-SOUPS={'capybara_meat':(0,22,72,15,5),'tapir_meat':(0,26,90,15,5),'peccary_meat':(0,15,65,15,5),'raw_meat':(0,10,40,10,5),'fish':(0,5,25,5,1),'fish_fillet':(0,5,25,5,1),'cassava':(50,0,0,10,0),'malanga':(40,0,0,10,0),'bone':(0,10,15,5,0),'mushroom':(5,0,0,0,0),'blue_mushroom':(2,0,0,10,0),'yellow_mushroom':(5,0,0,0,0),'quassia_flower':(0,0,0,0,0),'tobacco':(0,0,0,0,0),'lily_leaf':(0,0,0,0,0)}
+SOUPS={'capybara_meat':(0,22,72,15,5),'tapir_meat':(0,26,90,15,5),'peccary_meat':(0,15,65,15,5),'raw_meat':(0,10,40,10,5),'fish':(0,5,25,5,1),'fish_fillet':(0,5,25,5,1),'cassava':(50,0,0,10,0),'malanga':(40,0,0,10,0),'bone':(0,10,15,5,0),'mushroom':(5,0,0,0,0),'blue_mushroom':(2,0,0,10,0),'yellow_mushroom':(5,0,0,0,0),'quassia_flower':(0,0,0,0,0),'tobacco':(0,0,0,0,0),'lily_leaf':(0,0,0,0,0),'water_lily':(5,0,0,0,0),'soursop':(16,0,0,0,0),'monstera_fruit':(25,0,15,15,5),'honey':(20,0,0,0,0),'orange_fruit':(5,0,0,0,0)}
 def vessels():return s.setdefault('containers',{})
 def local_vessel(v):return v['where']=='bag' or v.get('coord')==key()
 def vessel(id):
@@ -660,14 +661,15 @@ if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready'],v.get('site')) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
-if cmd=='help':print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
 if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
 if cmd=='animals':print(list(enumerate(c.get('animals',[]))));raise SystemExit
 if cmd=='status':status();raise SystemExit
 if cmd=='food_values':
- print({k:{'carb':v[0],'fat':v[1],'protein':v[2],'water':v[3],'energy':FOOD_ENERGY.get(k,0),'sanity':SANITY_FOOD.get(k,0),'poison':FOOD_POISON.get(k,0),'shelf_hours':SHELF_LIFE.get(k,v[4])} for k,v in FOOD.items() if not i or i==k});raise SystemExit
+ if i=='soups':print({k:dict(zip(('carb','fat','protein','energy','sanity'),v)) for k,v in SOUPS.items()},'水分由容器实际水量决定');raise SystemExit
+ print({k:{'carb':v[0],'fat':v[1],'protein':v[2],'water':v[3],'energy':FOOD_ENERGY.get(k,0),'sanity':SANITY_FOOD.get(k,0),'poison':FOOD_POISON.get(k,0)-(1 if k=='water_lily' else 0),'parasites':FOOD_PARASITES.get(k,0),'shelf_hours':SHELF_LIFE.get(k,v[4])} for k,v in FOOD.items() if not i or i==k});raise SystemExit
 if cmd=='food_timers':print('保质期小时',SHELF_LIFE,'背包剩余小时',freshness(s['bag']),'地面',freshness(c.get('ground',{})),'库存',{k:freshness(v) for k,v in c.get('storage_bins',{}).items()},'加工槽',c.get('jobs',[]),'烹饪槽',c.get('food_slots',[]));raise SystemExit
 if cmd=='bag':print({k:len(v) for k,v in s['bag'].items() if v});print('逐件耐久',durable_items());raise SystemExit
 if cmd=='map':print('每格边长（文字版自定）:',GRID_METERS,'米；已探索:',s['seen']);raise SystemExit
@@ -728,6 +730,8 @@ elif cmd=='drink_container':
  if v['ingredient']:
   ing=v['ingredient'];carb,fat,protein,energy,sanity=SOUPS[ing]
   for k,n in zip(('carb','fat','protein','energy','sanity'),(carb,fat,protein,energy,sanity)):t[k]+=n
+  if ing=='water_lily':s['food_poison']=0
+  if ing=='soursop':s['parasites']=max(0,s['parasites']-3)
   if ing=='bone':s['food_poison']=max(0,s.get('food_poison',0)-3)
   if ing in ('quassia_flower','bone'):s['fever']=max(0,s['fever']-(5 if ing=='quassia_flower' else 3))
   if ing in ('tobacco','lily_leaf'):s['wounds']=[w for w in s['wounds'] if w['type']!='venom']
@@ -1021,9 +1025,9 @@ elif cmd=='eat':
   apply_food(i,t)
   if i=='coconut':produce({'shell':2})
   if i=='brazil_nut':produce({'brazil_nut_shell':1})
-  if i in ('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'):s['parasites']+=1
   if s['dirt']>0 and r.random()<min(1,s['dirt']*.2):s['parasites']+=1
-  if i in ('mushroom','blue_mushroom','soursop'):s['parasites']=max(0,s['parasites']-(1 if i=='mushroom' else 2))
+  s['parasites']=max(0,s['parasites']+FOOD_PARASITES.get(i,0))
+  if i=='water_lily':s['food_poison']=max(0,s.get('food_poison',0)-1)
  h=.15
 elif cmd=='drink':
  if i=='river':
