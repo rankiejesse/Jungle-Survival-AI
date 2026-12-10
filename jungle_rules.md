@@ -153,3 +153,15 @@
 - 农业保留当前周期（无肥料且持续有水的游戏小时）：香蕉5份72/36h，普通坚果2份72/36h，橙色果实3份48/24h，刺果番荔枝2份72/36h，龟背竹果实1份72/48h；木薯、芋头和草药等48h重新播种；苦木72h、巴西坚果种成小树96h、竹72h。斜线前为首次成熟，后为复产。肥料可使生长速度最高变为1.5倍，缺水停止生长；这些周期是自定值。种植箱现有存档与进度不变。
 - 独立测试地图种子20261210的522格统计（不是原版地图实测，也不是玩家存档）：森林130格、河流128格、竹林127格、山脊137格；平均总资源点39.26/34.15/24.80/26.68；平均石类点5.04/9.65/1.39/9.29；竹林平均竹类植被5.92个。不同种子会变化。
 - 参考：https://greenhell.fandom.com/wiki/V.1.9.1 ; https://steamdb.info/patchnotes/5970623/ ; https://www.youtube.com/watch?v=cgkQhrTjWCU ; https://greenhell.fandom.com/wiki/Plant_Cultivation ; https://wikiwiki.jp/grehell/%E8%BE%B2%E6%A5%AD ; https://greenhell.fandom.com/wiki/Abandoned_Tribal_Village/Info ; https://greenhell.fandom.com/wiki/Fishing_Dock ; https://greenhell.fandom.com/wiki/Bamboo_Camp ; https://green-hell-maps.daschi.dev/
+
+## v0.26 生存模式出生点
+
+原版生存模式从有限地点随机出生，剧情及亚马逊之魂有固定剧情起点；未找到官方逐难度坐标表。Steam 玩家报告低难度可能靠近废弃村庄，但不是官方确认。本文字版仅实现生存模式，故按难度设置固定候选池，每次新存档由世界种子随机选择一个。以下均为文字版候选坐标，不是原版实测出生点：
+
+- tourist：46W26S、46W25S、45W26S、47W26S。
+- walk：46W25S、45W26S、47W26S、46W27S。
+- welcome：46W25S、45W27S、48W24S、44W23S、47W21S、42W25S。
+- king / green_hell：48W24S、44W23S、47W21S、42W25S、49W22S、43W19S。
+- custom：按危险开关、营养消耗和永久死亡设置匹配上述池。
+- 不改地形生成规则、已有资源和地点；难度较低的候选池更接近废弃村庄，但不保证每格有水或全部资源。旧存档、复活检查点不重新抽签。新档仅记录真实出生格为已探索。剧情/亚马逊之魂尚未实现。
+- 参考：https://wikiwiki.jp/grehell/サバイバル ; https://steamcommunity.com/app/815370/discussions/0/695374764691161503/ ; https://www.reddit.com/r/GreenHell/comments/n1zyzj/
