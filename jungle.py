@@ -100,6 +100,7 @@ ARMORS={'armor':.45,'leaf_armor':.25,'stick_armor':.45,'bamboo_armor':.55,'bone_
 LIMBS=('left_arm','right_arm','left_leg','right_leg')
 REC.update({'leaf_armor':{'banana_leaf':1,'rope':2},'stick_armor':{'banana_leaf':1,'stick':3,'rope':2},'bamboo_armor':{'banana_leaf':1,'bamboo_stick':3,'rope':2},'bone_armor':{'banana_leaf':1,'bone':3,'rope':2},'armadillo_armor':{'banana_leaf':1,'armadillo_shell':1,'rope':2},'metal_armor':{'banana_leaf':1,'metal_armor_cast':3,'rope':2},'metal_armor_cast':{'melted_iron':1,'empty_mold':1,'stick':1}})
 DURABLE.update(ARMORS)
+DURABLE.add('arrow')
 W.update({'leaf_armor':1.2,'stick_armor':2.2,'bamboo_armor':2.0,'bone_armor':3.0,'armadillo_armor':3.2,'metal_armor':4.0,'unsafe_water':.5})
 VERIFIED_WEIGHT.update(('leaf_armor','armadillo_armor'))
 WATERS=('water','unsafe_water','dirty_water')
@@ -134,14 +135,16 @@ FOOD.update({'nut':(0,15,0,0,72),'coconut_flesh':(5,10,0,0,48),'coconut':(10,20,
 FOOD_ENERGY={'blue_mushroom':10,'yellow_mushroom':2,'monstera_fruit':10,'cooked_meat':15,'cooked_fish':10,'dried_meat':8,'smoked_meat':10,'cooked_cassava':5,'cooked_malanga':5,'cooked_coconut_flesh':2}
 FOOD_POISON={'cassava':3,'malanga':3}
 FOOD_PARASITES={'mushroom':-1,'blue_mushroom':-2,'soursop':-2,**dict.fromkeys(('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat'),1)}
-MEAT_TYPES={'capybara_meat':((20,68),(18,64),(17,60)),'tapir_meat':((24,80),(22,75),(21,70)),'peccary_meat':((16,60),(15,56),(14,52))}
+FOOD['human_meat']=(0,8,30,0,20);SHELF_LIFE['human_meat']=20;W['human_meat']=1.5;FOOD_PARASITES['human_meat']=1
+CARCASSES['native']={'human_meat':2,'bone':2}
+MEAT_TYPES={'human_meat':((10,40),(8,35),(8,32)),'capybara_meat':((20,68),(18,64),(17,60)),'tapir_meat':((24,80),(22,75),(21,70)),'peccary_meat':((16,60),(15,56),(14,52))}
 PREP_SANITY={'cooked':5,'smoked':4,'dried':3}
 for meat,values in MEAT_TYPES.items():
  for method,(fat,protein),life,energy in zip(('cooked','smoked','dried'),values,(48,96,124),(15,10,8)):
   name=method+'_'+meat;FOOD[name]=(0,fat,protein,0,life);SHELF_LIFE[name]=life;FOOD_ENERGY[name]=energy;W[name]=W.get({'cooked':'cooked_meat','smoked':'smoked_meat','dried':'dried_meat'}[method],1)
 for name,life in {'mushroom':28,'blue_mushroom':28,'soursop':16,'orange_fruit':16,'yellow_mushroom':28,'cooked_cassava':36,'cooked_malanga':36,'cooked_coconut_flesh':28}.items():SHELF_LIFE[name]=life
 for name in ('cooked_cassava','cooked_malanga','cooked_coconut_flesh'):W[name]=W.get(name.removeprefix('cooked_'),.2)
-RAW_COOKABLE=('raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat','cassava','malanga','coconut_flesh')
+RAW_COOKABLE=('human_meat','raw_meat','fish','fish_fillet','capybara_meat','tapir_meat','peccary_meat','cassava','malanga','coconut_flesh')
 def prepared(i,method):
  if i in MEAT_TYPES:return method+'_'+i
  if i in ('cassava','malanga','coconut_flesh'):return 'cooked_'+i
@@ -502,7 +505,7 @@ def liquid_tick(h,weather,start):
      if v['quality']!='water':v['quality']='water';v['progress']=0.;print('一份水已煮沸')
      elif v['ingredient']:v['ready']=True;print('汤已煮好',v['ingredient'])
 def poison_bite(kind):
- limb=rng().choice(LIMBS[2:]);s['wounds'].append({'limb':limb,'type':'venom','expires':s['time']+(6 if kind=='snake' else 3)});s['fever']+=3 if kind=='snake' else 1.5;s['stats']['health']-=8 if kind=='snake' else 3;print(('蛇' if kind=='snake' else {'spider':'蜘蛛','scorpion':'蝎子'}.get(kind,kind))+'咬伤/蜇伤 '+limb+'；护甲无法阻挡毒伤')
+ limb=rng().choice(LIMBS[2:]);s['wounds'].append({'limb':limb,'type':'venom','venom_left':3 if kind=='snake' else 1.5});s['fever']+=3 if kind=='snake' else 1.5;s['stats']['health']-=8 if kind=='snake' else 3;print(('蛇' if kind=='snake' else {'spider':'蜘蛛','scorpion':'蝎子'}.get(kind,kind))+'咬伤/蜇伤 '+limb+'；护甲无法阻挡毒伤')
 def local_poison():
  q=s.get('poison_threat');return q if q and q['coord']==key() else None
 # v0.16: seeded seasons and smoke exposure, measured in game hours.
@@ -551,11 +554,93 @@ def water_infection(k):
 def pay(d):
  if not all(has(i,n) for i,n in d.items()):die('材料不足 '+str(d))
  for i,n in d.items():take(i,n)
+# Persistent native encounters; one player action and one surviving enemy response per round.
+NATIVE_HP=100
+NATIVE_ROUND_HOURS=1/6
+NATIVE_BLEED_RATE=20
+NATIVE_DAMAGE={'weak_spear':24,'spear':38,'stone_spear':42,'bone_spear':44,'bamboo_spear':30,'four_pronged_spear':25,'tribal_spear':48,'bow':40,'bamboo_bow':40,'tribal_bow':45,'tribal_axe':40}
+def native_state():
+ if s.get('enemy')!='native':return None
+ n=s.get('native_active')
+ if not n:
+  n={'hp':NATIVE_HP,'bleeding':False,'round':0,'coord':key(),'weapon':rng().choice(['tribal_spear','tribal_bow','tribal_axe']),'arrows':[]}
+  s['native_active']=n
+ return n
+def shoot_arrow():
+ vals=s['bag'].get('arrow',[])
+ if not vals:die('缺少箭')
+ j=max(range(len(vals)),key=lambda k:decode_dur(vals[k]));v=vals.pop(j);d=decode_dur(v)-1
+ if d<=0:print('箭损坏');return None
+ return encode_dur(d)
+def native_death(n,coord,when):
+ c0=s['camps'].setdefault(coord,{})
+ c0.setdefault('carcasses',[]).append({'species':'native','expires':when+20})
+ g=c0.setdefault('ground',{});g.setdefault(n['weapon'],[]).append(encode_dur(100))
+ if n['arrows']:g.setdefault('arrow',[]).extend(n['arrows'])
+ print('野人死亡；尸体与战利品留在',coord)
+def native_bleed_tick(start,end):
+ n=s.get('native_active')
+ if s.get('enemy')=='native' and n and n['bleeding']:
+  n['hp']=max(0,n['hp']-NATIVE_BLEED_RATE*(end-start))
+  if n['hp']<=1e-8:
+   native_death(n,n['coord'],end);s['enemy']=None;s.pop('native_active',None)
+ for coord,c0 in s['camps'].items():
+  for n in c0.get('wounded_natives',[])[:]:
+   if n['bleeding']:
+    prev=n['hp'];n['hp']=max(0,prev-NATIVE_BLEED_RATE*(end-start))
+    if n['hp']<=1e-8:
+     native_death(n,coord,start+prev/NATIVE_BLEED_RATE);c0['wounded_natives'].remove(n)
+def resume_native():
+ if not s['enemy'] and difficulty()['tribes'] and camp().get('wounded_natives'):
+  n=camp()['wounded_natives'].pop(0);s['native_active']=n;s['enemy']='native';print('再次遭遇尚未死亡的野人')
+def native_round(cmd,choice):
+ n=native_state();rr=rng();n['round']+=1
+ if cmd=='fight':
+  available=[k for k in WEAPONS if has(k) and (k not in BOWS or has('arrow'))]
+  if choice and choice!='fist' and choice not in available:die('指定武器不可用')
+  w=None if choice=='fist' else choice or max(available,key=lambda k:WEAPONS[k][0],default=None)
+  hit=rr.random()<(WEAPONS[w][0] if w else .35)
+  if w in BOWS:
+   v=shoot_arrow()
+   if v is not None:
+    if hit:n['arrows'].append(v)
+    else:ground().setdefault('arrow',[]).append(v)
+  if hit:
+   if w:wear(w,1)
+   n['hp']=max(0,n['hp']-NATIVE_DAMAGE.get(w,10));n['bleeding']=n['bleeding'] or w is not None
+   print('命中；野人生命',round(n['hp'],1))
+  else:print('攻击落空')
+  if n['hp']<=1e-8:
+   native_death(n,key(),s['time']);s['enemy']=None;s.pop('native_active',None)
+  else:
+   if rr.random()<.65:armor_hit(rr.choice(LIMBS),'bleed',10);print('野人反击命中')
+   else:print('野人反击落空')
+ else:
+  dirs={'N':(0,-1),'S':(0,1),'E':(-1,0),'W':(1,0)}
+  if choice.upper() not in dirs:die('逃跑方向：flee N/S/E/W')
+  dx,dy=dirs[choice.upper()];x,y=s['x']+dx,s['y']+dy
+  if not(25<=x<=53 and 16<=y<=33):die('地图边界')
+  if rr.random()<.45:armor_hit(rr.choice(LIMBS),'bleed',8);print('撤离时被反击')
+  # Enemy stays at the original location, never voluntarily flees.
+  c0=camp();targets=[k for k in BUILD if c0.get(k)]
+  if targets:
+   destroyed=next((k for k in ('mud_wall','wall') if k in targets),rr.choice(targets));c0.pop(destroyed)
+   for q in c0.get('sites',[]):
+    if destroyed in q['buildings']:q['buildings'].remove(destroyed)
+   print('野人破坏了',destroyed)
+  c0.setdefault('wounded_natives',[]).append(n);s.pop('native_active',None);s['enemy']=None
+  dx,dy=dirs[choice.upper()];s['x']+=dx;s['y']+=dy;s.pop('player_site',None);s.pop('poison_threat',None)
+  if key() not in s['seen']:s['seen'].append(key())
+  discover();print('撤离至',key(),'野人留在',n['coord'])
+  return (NATIVE_ROUND_HOURS+travel_hours(s['x'],s['y'],'run'))/ACTION_TIME_FACTOR
+ return NATIVE_ROUND_HOURS/ACTION_TIME_FACTOR
 def status():
  minute=round(s['time']*60)
  print('难度:',s.get('difficulty','welcome'));print(f"第{minute//1440+1}天 {minute%1440//60:02d}:{minute%60:02d} | {'旱季' if season_at(s['time'])[0]=='dry' else '雨季'} {s['weather']} | {key()} {cell(s['x'],s['y'])}")
  print(' '.join(f'{k}:{round(v)}' for k,v in s['stats'].items()),f"负重:{weight():.1f}/50 | 异常:{len(s['wounds'])} | 寄生虫:{s['parasites']} | 发热:{s['fever']:.1f} | 污垢:{s['dirt']}")
  print('生命上限:',round(sum(s['stats'][k] for k in ('carb','fat','protein','water'))/4,1),'食物中毒:',round(s.get('food_poison',0),1))
+ if s.get('enemy')=='native':
+  n=native_state();print('野人：生命',round(n['hp'],1),'/',NATIVE_HP,'回合',n['round'],'流血',n['bleeding'])
  if local_poison():print('危险预警:',local_poison()['kind'],'仍在附近；avoid 或 move 离开')
  print('手持:',{k:len(v) for k,v in hands().items() if v},'泥巴:',bool(s.get('carried_mud')))
  print('营地:',{k:v for k,v in camp().items() if k not in ('stock','sites','ground','storage_bins')},'| 行动: help / look / gather / move / craft / build / eat / drink / sleep / inspect')
@@ -571,6 +656,7 @@ SANITY_FOOD={'cooked_meat':5,'cooked_fish':5,'dried_meat':3,'honey':5,'canned_fo
 SANITY_FOOD.update({'honey':10,'monstera_fruit':3,'brazil_nut':2,'brazil_kernel':2,'cooked_coconut_flesh':2,'smoked_meat':4})
 for meat in MEAT_TYPES:
  for method,value in PREP_SANITY.items():SANITY_FOOD[method+'_'+meat]=value
+SANITY_FOOD.update({'human_meat':-40,'cooked_human_meat':-35,'smoked_human_meat':-35,'dried_human_meat':-35})
 def exposure(hours):
  if not difficulty()['environment']:return
  biome=cell(s['x'],s['y']);rain=s['weather']!='晴'
@@ -607,7 +693,7 @@ def tick(h,effort=1):
  if a.action not in ('move','hunt','fish','gather','fight','flee','swim'):
   t['sanity']+=max(0,min(h,camp().get('fire_until',0)-(s['time']-h)))*1.5
  if difficulty()['sanity'] and t['sanity']<40:print('似乎听见远处有人低语。')
- if difficulty()['sanity'] and t['sanity']<20 and not s['enemy'] and s['time']>=s.get('phantom_cooldown',0) and a.action not in ('fight','flee','sleep'):
+ if difficulty()['sanity'] and t['sanity']<20 and not s['enemy'] and s['time']>=s.get('phantom_cooldown_until',0) and a.action not in ('fight','flee','sleep'):
   rr=random.Random(f"{s['seed']}:{s['turn']}:hallucination")
   if rr.random()<1-math.exp(-h*(.8 if t['sanity']<=0 else .25)):
    s['enemy']='phantom';print('一个人影突然逼近！必须 fight 或 flee。')
@@ -632,16 +718,15 @@ def tick(h,effort=1):
  for k in t:t[k]=max(0,min(100,t[k]))
  cap=sum(t[k] for k in ('carb','fat','protein','water'))/4
  if t['health']>0:
-  damage=sum({'bleed':2,'infection':2}.get(w,0) for w in wounds)
-   for w in s['wounds']:
-    if w['type']=='venom':
-     w.setdefault('expires',start+6)
-     damage+=3*max(0,min(h,w['expires']-start))/max(h,1e-9)
+  damage=sum({'bleed':2,'venom':3,'infection':2}.get(w,0) for w in wounds)
   if t['water']==0:damage+=3
   rate=-damage if damage else (0 if a.action=='sleep' else 2)
   t['health']+=h*rate
- s['wounds']=[w for w in s['wounds'] if w['type']!='venom' or w.get('expires',float('inf'))>s['time']]
-  t['health']=max(0,min(cap,t['health']))
+ for w in s['wounds'][:]:
+  if w['type']=='venom':
+   w['venom_left']=w.get('venom_left',3)-h*.5
+   if w['venom_left']<=0:s['wounds'].remove(w);print('毒素自然代谢完成。')
+ t['health']=max(0,min(cap,t['health']))
  if t['energy']<=0 and a.action!='sleep' and t['health']>0:t['energy']=25;s['time']+=3;s['awake_hours']=0;s['dirt']=min(5,s['dirt']+2);s['wounds'].append({'limb':rng().choice(LIMBS),'type':'worm'});print('昏倒，醒来发现异常。')
  end=s['time'];pos=start
  while pos<end-1e-8:
@@ -650,8 +735,11 @@ def tick(h,effort=1):
   s['time']=boundary;world_step(boundary-pos,pos);pos=boundary
  s['time']=end
  if int(end//6)!=int(start//6):s['weather']=weather_at(end)
+ native_bleed_tick(start,end)
+ if a.action in ('move','flee'):resume_native()
  reveal_raid()
  decay_stock(s['bag'])
+ if s.get('enemy')=='native':native_state()
  if t['health']<=0:s['dead']=True;print('死亡，存档终结。')
 def world_step(h,start):
  liquid_tick(h,s['weather'],start)
@@ -742,7 +830,7 @@ if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready'],v.get('site')) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
-if cmd=='help':print('resources | remove_stump INDEX 资源点查询与移除树桩');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX 资源点查询与移除树桩');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
 if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
@@ -882,7 +970,8 @@ elif cmd=='knock_coconut':
  if i in ('stone','small_stone'):take(i)
  elif i in BOWS:
   if not has('arrow') or not has(i):die('需要弓箭')
-  take('arrow');tool_use([({i},2)],i)
+  v=shoot_arrow();tool_use([({i},2)],i)
+  if v is not None:ground().setdefault('arrow',[]).append(v)
  elif i in WEAPONS and 'spear' in i:tool_use([({i},3)],i)
  else:die('使用 knock_coconut stone / small_stone / 弓 / 矛的英文名称')
  resource_mark(name,node);produce({'green_coconut':r.randint(1,2)});h=.25
@@ -969,7 +1058,7 @@ elif cmd in ('smoke','start_dry','charcoal','smelt'):
  if sum(j['kind']==kind for j in jobs)>= (4 if kind in ('dry','smoke') else 1):die('设施已满')
  if kind=='smoke' and c.get('fire_until',0)<=s['time']:die('需要火')
  if kind in ('dry','smoke'):
-  if i not in ('raw_meat','capybara_meat','tapir_meat','peccary_meat'):die('需要生肉')
+  if i not in ('raw_meat',*MEAT_TYPES):die('需要生肉')
   take(i)
  elif kind=='charcoal':pay({'stick':8,'tinder':1})
  else:pay({'iron_ore':1,'charcoal':3})
@@ -1206,26 +1295,21 @@ elif cmd=='treat':
  if med!=allowed[w['type']] and (w['type'],med) not in (('worm','fish_bone'),('infection','maggots'),('bleed','ants')):die('治疗不匹配')
  if w['type']=='infection' and s['dirt']>0:die('先清洗')
  if med!='hand':take(med)
+ if w['type']=='leech':h=(1/60)/ACTION_TIME_FACTOR
  if med=='maggots':w['type']='bleed';t['sanity']-=3
  elif med=='ants':s['wounds'].pop(idx);t['sanity']-=2
  elif w['type']=='worm':w['type']='bleed';t['sanity']-=2
  elif w['type']=='bleed' and s['dirt']>0 and r.random()<s['dirt']*.12:w['type']='infection';s['fever']+=1;print('脏污导致伤口感染')
  else:s['wounds'].pop(idx)
- if med=='hand':h=1/12
+elif cmd in ('fight','flee') and s['enemy']=='native':
+ h=native_round(cmd,i)
 elif cmd in ('hunt','fish','fight','flee'):
  if cmd=='fish' and not seasonal_water():die('需要河流')
  if cmd in ('hunt','fish'):name,node=resource_take('game' if cmd=='hunt' else 'fish')
  if cmd=='flee':
   s.pop('poison_threat',None)
   if s['enemy']=='phantom':
-   armor_hit(r.choice(LIMBS),'bleed',10);print('逃离人影时受到真实攻击。');s['phantom_cooldown']=s['time']+2
-  if s['enemy']=='native':
-   targets=[k for k in BUILD if c.get(k)]
-   if targets:
-    destroyed=next((k for k in ('mud_wall','wall') if k in targets),r.choice(targets));c.pop(destroyed)
-    for q in c.get('sites',[]):
-     if destroyed in q['buildings']:q['buildings'].remove(destroyed)
-    print('野人破坏了',destroyed)
+   armor_hit(r.choice(LIMBS),'bleed',10);print('逃离人影时受到真实攻击。');s['phantom_cooldown_until']=s['time']+2
   s['enemy']=None;t['energy']-=12;h=1
  else:
   if cmd=='fight' and not s['enemy']:die('无敌人')
@@ -1234,12 +1318,14 @@ elif cmd in ('hunt','fish','fight','flee'):
   chance=WEAPONS[weapon][0] if weapon else .15
   if cmd=='fish' and has('four_pronged_spear'):weapon='four_pronged_spear';chance=.85
   if weapon:
-   if weapon in BOWS:take('arrow')
+   if weapon in BOWS:
+    v=shoot_arrow()
+    if v is not None:ground().setdefault('arrow',[]).append(v)
   hit=r.random()<chance
   if weapon and hit:wear(weapon,1)
   if cmd=='fight' and s['enemy']=='phantom':
    if hit:
-    print('人影在受到一次有效攻击后消散，没有战利品。');s['enemy']=None;t['sanity']=min(100,t['sanity']+5);s['phantom_cooldown']=s['time']+2
+    print('人影在受到一次有效攻击后消散，没有战利品。');s['enemy']=None;s['phantom_cooldown_until']=s['time']+2;t['sanity']=min(100,t['sanity']+5)
    else:
     print('攻击落空，人影反击！');armor_hit(r.choice(LIMBS),'bleed',10)
    h=.1
@@ -1248,8 +1334,6 @@ elif cmd in ('hunt','fish','fight','flee'):
    elif cmd=='hunt' or s['enemy'] in ('jaguar','anteater'):
     if cmd=='hunt':resource_mark(name,node)
     species=r.choice(['capybara','tapir','peccary','armadillo']) if cmd=='hunt' else s['enemy'];c.setdefault('carcasses',[]).append({'species':species,'expires':s['time']+20});print('尸体',species,'使用 butcher')
-   elif cmd=='fight' and s['enemy']=='native':
-    loot=r.choice(['tribal_spear','tribal_bow','tribal_axe']);ground().setdefault(loot,[]).append(encode_dur(100));print('击败野人，地面战利品',loot,'耐久100%')
    print('成功')
   else:print('失败');
   if cmd=='fight' and s['enemy'] not in ('phantom',None):
