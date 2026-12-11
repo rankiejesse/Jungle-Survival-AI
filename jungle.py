@@ -158,6 +158,7 @@ BUILD.update({
  'leaf_decoration':{'palm_leaf':2,'rope':1},'rope_decoration':{'rope':2},'bone_decoration':{'bone':2,'rope':1},
 })
 ROOFS={'roof','mud_roof','notched_roof','banana_roof'}
+COVER_STRUCTURES=ROOFS|{'bamboo_shelter','hut','small_shelter'}
 BEDS={'bed','log_bed','banana_bed','bamboo_bed','bamboo_shelter','hut','small_shelter'}
 FIRES={'fire','campfire','stone_ring','fireside_wall'}
 DEFENSE={'palisade','gate','fence'}
@@ -538,7 +539,18 @@ def surface_findings(c):
  if stumps:print('树桩（地块编号、幼虫剩余小时、树木再生剩余小时）',stumps)
 def covered_site(c,idx):
  sites=c.get('sites',[])
- return isinstance(idx,int) and 0<=idx<len(sites) and bool(set(sites[idx]['buildings']) & (ROOFS|{'bamboo_shelter','hut','small_shelter'}))
+ return isinstance(idx,int) and 0<=idx<len(sites) and bool(set(sites[idx]['buildings']) & COVER_STRUCTURES)
+def completed_roof_nearby():
+ x,y=s['x'],s['y']
+ for dx,dy in ((0,0),(-1,0),(1,0),(0,-1),(0,1)):
+  z=s['camps'].get(f'{x+dx},{y+dy}',{})
+  if 'sites' in z:
+   if any(COVER_STRUCTURES.intersection(q.get('buildings',())) for q in z['sites']):return True
+  elif any(z.get(b) for b in COVER_STRUCTURES):
+   return True  # Old saves may store completed structures without site records.
+ return False
+def set_checkpoint():
+ s['checkpoint']={k:v for k,v in s.items() if k!='checkpoint'}
 def facility_family(b):
  base=FACILITY_VARIANTS.get(b,b)
  return {base}|{variant for variant,original in FACILITY_VARIANTS.items() if original==base}
@@ -1290,7 +1302,7 @@ if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready'],v.get('site')) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
-if cmd=='help':print('blueprints 查已知蓝图；blueprints locked 查缺失条件；building ITEM 查单项');print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；美洲豹只能 fight，可打退或击杀；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX | gather larva INDEX | collect_nest INDEX | mount_torch INDEX | gate open/close | elevator INDEX | move DIR sled | fill_insects ITEM | pottery bowl | stretch_frog | pickup dead_bird | butcher rotten_carcass');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run] [地块编号]；look 查看出口');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [水物品/容器编号/torch] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('困难档 king：在完工屋顶的同格或上下左右相邻一格执行 save_checkpoint；睡床不存复活点。死亡后用 recover。');print('blueprints 查已知蓝图；blueprints locked 查缺失条件；building ITEM 查单项');print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；美洲豹只能 fight，可打退或击杀；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX | gather larva INDEX | collect_nest INDEX | mount_torch INDEX | gate open/close | elevator INDEX | move DIR sled | fill_insects ITEM | pottery bowl | stretch_frog | pickup dead_bird | butcher rotten_carcass');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run] [地块编号]；look 查看出口');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [水物品/容器编号/torch] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
 if cmd=='plots':
  print([(j,{**q,'growth_goal':crop_goal(q)} if q['crop'] else q) for j,q in enumerate(plots(c))]);raise SystemExit
@@ -1316,6 +1328,14 @@ if s['enemy'] and cmd not in ('fight','flee'):die('先处理威胁')
 if any(hands().values()) and cmd not in ('pickup','drop','stash','retrieve','move','build','craft','harvest','chop','gather','bricks','avoid','flee','fight'):die('双手搬运中，先放下材料')
 if s.get('carried_mud') and cmd not in ('deposit_mud','drop_mud','move','avoid','flee','fight'):die('手持泥巴，先放入搅拌器或 drop_mud')
 h=.5
+if cmd=='save_checkpoint':
+ if args:die('使用 save_checkpoint，不需要参数')
+ if difficulty()['permadeath']:die('永久死亡模式没有复活点')
+ if s.get('difficulty')!='king':die('此难度在床上睡醒时自动更新复活点')
+ if local_poison():die('先避开附近的毒物，再保存复活点')
+ if not completed_roof_nearby():die('困难档需要同一地图格或上下左右相邻一格内有完工屋顶，才可保存复活点')
+ set_checkpoint();save()
+ print(f'已在 {key()} 保存复活点');raise SystemExit
 if cmd=='shelter':
  if i=='outside':s.pop('player_site',None)
  else:
@@ -1872,7 +1892,7 @@ elif cmd=='sleep':
  if new_worm:s['wounds'].append({'limb':r.choice(LIMBS),'type':'worm'})
  print('实际睡眠',round(slept,3),'小时')
  if new_worm:print('睡醒后发现新的皮下虫！使用 inspect 检查伤处。')
- if not s['dead'] and not difficulty()['permadeath'] and bed:s['checkpoint']={k:v for k,v in s.items() if k!='checkpoint'}
+ if not s['dead'] and not difficulty()['permadeath'] and s.get('difficulty')!='king' and bed:set_checkpoint()
  save();status();raise SystemExit
 elif cmd=='swim':
  if not water_quality():die('需要水域')
@@ -2056,5 +2076,4 @@ elif cmd in ('drop','stash','retrieve'):
  h=.1
 else:die('未知命令，使用 help')
 tick(h)
-if cmd=='sleep' and not s['dead'] and not difficulty()['permadeath'] and (any(camp().get(b) for b in BEDS)):s['checkpoint']={k:v for k,v in s.items() if k!='checkpoint'}
 save();status()
