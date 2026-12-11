@@ -1,4 +1,4 @@
-# 雨林求生 · 玩家手册 v0.36
+# 雨林求生 · 玩家手册 v0.37
 
 ## 开一局
 
@@ -165,7 +165,7 @@ python3 jungle.py --save my_jungle.json gather stick
 
 周期是本作的平衡值。参考原版的水肥、结果和重栽规则。[种植资料](https://greenhell.fandom.com/wiki/Plant_Cultivation) · [水肥与再结果](https://wikiwiki.jp/grehell/%E8%BE%B2%E6%A5%AD) · [Creepy Jar 更新说明](https://steamdb.info/patchnotes/9991593/)
 
-作物没水会暂停生长。下雨能浇露天箱，`water_plot 编号 水质` 也可用背包物品栏里的水。用 `fertilize 编号 spoiled_banana` 等施肥能加快生长。果实类采完会再长，部分草药和根菜收完要翻土再种。`crops` 可查完整作物表。
+作物没水会暂停生长，下雨能浇露天箱。用 `containers` 查容器编号，`water_plot 1 11` 用 11 号容器浇 1 号种植箱。椰子水壶、同一地图格的椰壳或碗都可以；清水、不卫生水和污水皆可，汤不行。每次最多用 10 单位水，每单位补 4 点湿度；水少就按实际量补，快浇满就少倒。旧指令 `water_plot 1 dirty_water` 等仍可用，消耗一份背包水物品，最多补 40 点。用 `fertilize 编号 spoiled_banana` 等施肥能加快生长。果实类采完会再长，部分草药和根菜收完要翻土再种。`crops` 可查完整作物表。
 
 ### 死鸟、兽尸和树桩
 
