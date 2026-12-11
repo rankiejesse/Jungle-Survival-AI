@@ -428,19 +428,40 @@ def save():
 def armadillo_species(r):
  return 'large_armadillo' if r.random()<.15 else 'small_armadillo'
 def rng(): return random.Random(f"{s['seed']}:{s['turn']}")
-def cell(x,y): return random.Random(f"{s['seed']}:{x}:{y}").choice(list(BIOMES)) if (x,y)!=(46,26) else 'forest'
-# v0.26: fixed candidate spawn points, independently sampled for each new save.
-# These are adaptation coordinates, not a verified original-game spawn table.
+# New worlds use stable terrain at the starting areas and their water access.
+START_AREAS={
+ (46,25):('旧村河湾','river'),
+ (45,26):('旧村东侧林缘','forest'),
+ (47,26):('旧村西侧林缘','forest'),
+ (49,27):('西段河滩','river'),
+ (41,24):('东侧竹坡','grove'),
+ (45,19):('北段岩脊','ridge'),
+ (44,31):('南段浅滩','river'),
+}
+START_TERRAIN={coord:terrain for coord,(_,terrain) in START_AREAS.items()}
+START_TERRAIN.update({(47,25):'river',(41,25):'river',(45,20):'river'})
+VILLAGE_STARTS=((46,25),(45,26),(47,26))
+REGIONAL_STARTS=((49,27),(41,24),(45,19),(44,31))
 SPAWN_POOLS={
- 'tourist':((46,26),(46,25),(45,26),(47,26)),
- 'walk':((46,25),(45,26),(47,26),(46,27)),
- 'welcome':((46,25),(45,27),(48,24),(44,23),(47,21),(42,25)),
- 'king':((48,24),(44,23),(47,21),(42,25),(49,22),(43,19)),
- 'green_hell':((48,24),(44,23),(47,21),(42,25),(49,22),(43,19))}
+ 'tourist':(*VILLAGE_STARTS,(44,31)),
+ 'walk':VILLAGE_STARTS,
+ 'welcome':(*VILLAGE_STARTS,*REGIONAL_STARTS),
+ 'king':REGIONAL_STARTS,
+ 'green_hell':REGIONAL_STARTS,
+}
+def cell(x,y):
+ coord=(x,y)
+ if coord==(46,26):return 'forest'
+ if s.get('starting_areas') and coord in START_TERRAIN:return START_TERRAIN[coord]
+ return random.Random(f"{s['seed']}:{x}:{y}").choice(list(BIOMES))
+
 def choose_spawn(mode,settings,seed):
  if mode=='custom':
-  mode='tourist' if not settings['environment'] and not settings['predators'] and not settings['tribes'] else 'walk' if not settings['predators'] and not settings['tribes'] and settings['nutrition']<=.5 else 'king' if settings['nutrition']>1 or settings['permadeath'] else 'welcome'
- return random.Random(f"{seed}:spawn-v26").choice(SPAWN_POOLS[mode])
+  if settings['permadeath'] or settings['nutrition']>1:mode='king'
+  elif not settings['environment'] and not settings['predators'] and not settings['tribes']:mode='tourist'
+  elif not settings['predators'] and not settings['tribes'] and settings['nutrition']<=.5:mode='walk'
+  else:mode='welcome'
+ return random.Random(f"{seed}:starting-areas").choice(SPAWN_POOLS[mode])
 def key():return f"{s['x']},{s['y']}"
 def camp():return s['camps'].setdefault(key(),{})
 def add(i,n=1):
@@ -799,7 +820,14 @@ if a.action=='new':
  s={'difficulty':mode,'difficulty_settings':settings,'seed':random.SystemRandom().randrange(2**63),'turn':0,'time':8.,'x':46,'y':26,'weather':'晴','stats':dict.fromkeys(['health','carb','fat','protein','water','energy','sanity'],85.),'bag':{},'camps':{},'wounds':[],'parasites':0,'fever':0,'dirt':0,'seen':['46,26'],'used':{},'dead':False,'enemy':None};s['stats']['health']=85;s['stats']['sanity']=100;
  if not settings['nutrition']:s['stats'].update(dict.fromkeys(('carb','fat','protein','water','health'),100))
  if not settings['sanity']:s['stats']['sanity']=100
- s['legacy_resource_cells']=[];s['x'],s['y']=choose_spawn(mode,settings,s['seed']);s['spawn']=[s['x'],s['y']];s['seen']=[key()];discover();save();status();raise SystemExit
+ s['legacy_resource_cells']=[]
+ s['starting_areas']=True
+ spawn=choose_spawn(mode,settings,s['seed'])
+ s['x'],s['y']=spawn
+ s['spawn']=list(spawn)
+ s['seen']=[key()]
+ print('出生区域:',START_AREAS[spawn][0])
+ discover();save();status();raise SystemExit
 if not path.exists():die('先 new')
 s=json.loads(path.read_text());cmd=a.action;args=a.args;t=s['stats'];c=camp();r=rng();i=args[0] if args else ''
 s.setdefault('difficulty','welcome');s.setdefault('difficulty_settings',dict(DIFFICULTIES['welcome']));s.setdefault('legacy_resource_cells',list(s['seen']));
@@ -851,8 +879,8 @@ if cmd=='resources':print('本地资源点（当前可采/总点/最近恢复小
 if cmd=='look':print('本地资源点:',resource_report());print('地块:',[(j,q['terrain'],q['buildings'],q.get('project'),{k:len(v) for k,v in q.get('objects',{}).items() if v}) for j,q in enumerate(local_sites())]);status();raise SystemExit
 if s['dead']:die('已死亡')
 if s['enemy'] and cmd not in ('fight','flee'):die('先处理威胁')
-if any(hands().values()) and cmd not in ('pickup','drop','stash','retrieve','move','build','craft','harvest','chop','gather','bricks','flee','fight'):die('双手搬运中，先放下材料')
-if s.get('carried_mud') and cmd not in ('deposit_mud','drop_mud','move','flee','fight'):die('手持泥巴，先放入搅拌器或 drop_mud')
+if any(hands().values()) and cmd not in ('pickup','drop','stash','retrieve','move','build','craft','harvest','chop','gather','bricks','avoid','flee','fight'):die('双手搬运中，先放下材料')
+if s.get('carried_mud') and cmd not in ('deposit_mud','drop_mud','move','avoid','flee','fight'):die('手持泥巴，先放入搅拌器或 drop_mud')
 h=.5
 if cmd=='shelter':
  if i=='outside':s.pop('player_site',None)
@@ -1070,7 +1098,8 @@ elif cmd=='filter_water':
   take(quality);add('water')
 elif cmd=='draw_water':
  source='cleanwater' if i=='mud_filter' else 'rain'
- if not has('bowl') or c.get(source,0)<1:die('需要容器及足够水')
+ if not has('bowl'):die('取水需要背包里有空碗（bowl），椰壳和椰子水壶不能直接取水')
+ if c.get(source,0)<1:die('净水器水量不足' if source=='cleanwater' else '集水器水量不足')
  if not add('water'):die('背包满')
  c[source]-=1
 elif cmd=='shower':
@@ -1317,8 +1346,10 @@ elif cmd=='sleep':
   if not bed:s['dirt']=min(5,s['dirt']+step*.3)
   s['fever']=max(0,s['fever']-step*.5)
   tick(step)
- if not s['dead'] and difficulty()['environment'] and r.random()<risk:s['wounds'].append({'limb':r.choice(LIMBS),'type':'worm'})
+ new_worm=not s['dead'] and difficulty()['environment'] and r.random()<risk
+ if new_worm:s['wounds'].append({'limb':r.choice(LIMBS),'type':'worm'})
  print('实际睡眠',round(slept,3),'小时')
+ if new_worm:print('睡醒后发现新的皮下虫！使用 inspect 检查伤处。')
  if not s['dead'] and not difficulty()['permadeath'] and bed:s['checkpoint']={k:v for k,v in s.items() if k!='checkpoint'}
  save();status();raise SystemExit
 elif cmd=='swim':
