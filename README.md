@@ -1,4 +1,4 @@
-# 雨林求生 / Jungle Survival AI · v0.32
+# 雨林求生 / Jungle Survival AI · v0.33
 
 面向 AI 与人类的独立 Python 文字生存游戏，受《绿色地狱》启发，非官方项目，数值为模拟设定。
 
@@ -7,15 +7,15 @@
 
 ```sh
 python jungle.py difficulties
-python jungle.py --save "雨林求生_v0.32_普通_第一局.json" new welcome
-python jungle.py --save "雨林求生_v0.32_普通_第一局.json" help
-python jungle.py --save "雨林求生_v0.32_普通_第一局.json" look
+python jungle.py --save "雨林求生_v0.33_普通_第一局.json" new welcome
+python jungle.py --save "雨林求生_v0.33_普通_第一局.json" help
+python jungle.py --save "雨林求生_v0.33_普通_第一局.json" look
 ```
 
 存档名统一为 `游戏名_版本_难度_备注.json`。每次行动使用同一存档路径；新一局另取文件名，`new` 不会覆盖已有存档。预设难度：tourist（游客）、walk（轻松）、welcome（普通）、king（困难）、green_hell（永久死亡），另有 custom。从第一天开始玩可看[开荒攻略](jungle_guide.md)，需要查命令和机制可翻[玩家手册](jungle_rules.md)。AI 玩家请根据命令输出决策，不查看或修改隐藏存档状态。
 
 ## 最新更新
-v0.32 美洲豹遭遇无法撤离，玩家可按武器伤害把它打退或击杀。命中后可触发头部暴击。拉弓至少需要 25 点精力，精力不足时自动选武器会跳过弓。具体见玩家手册。
+v0.33 峭壁会挡住直线路线，坡道和独木桥要从对应出口通过。夜里无光只能看一格，有火光时能看三格。作物周期也重新平衡，已种下的一茬按原进度成熟。
 
 ## 版本保护
 代码和规则更新前保存独立备份；不同局存档不覆盖。以文件夹中经过验证的最新版为源，单向同步 GitHub；同步前建立独立备份分支，同步后重新读取并核对内容、大小及未修改文件的 Git 对象哈希。未经用户同意不得反向覆盖文件夹。存档及临时备份不上传公开仓库。

@@ -38,21 +38,36 @@ BIOMES['forest'].extend(['monstera_fruit','cassava','heart_of_palm','malanga']);
 for k in ('monstera_fruit','cassava','heart_of_palm','malanga','water_lily'):FOOD.setdefault(k,(15,0,0,0,48))
 # v0.6 cultivation: seed, box, output, yield, first growth hours, repeat hours
 CROPS={
- 'banana':('banana_seed','large_plot','banana',5,72,36),
- 'nut':('nut','large_plot','nut',2,72,36),
+ 'banana':('banana_seed','large_plot','banana',5,72,48),
+ 'nut':('nut','large_plot','nut',2,96,48),
  'orange_fruit':('orange_seed','plot','orange_fruit',3,48,24),
- 'soursop':('soursop_seed','large_plot','soursop',2,72,36),
- 'monstera':('monstera_flower_dried','large_plot','monstera_fruit',1,72,48),
- 'cassava':('cassava_root','large_plot','cassava',1,48,0),
+ 'soursop':('soursop_seed','large_plot','soursop',2,84,48),
+ 'monstera':('monstera_flower_dried','large_plot','monstera_fruit',1,96,60),
+ 'cassava':('cassava_root','large_plot','cassava',1,60,0),
  'malanga':('malanga','plot','malanga',1,48,0),
- 'molineria':('molineria_flower_dried','plot','molineria',3,48,0),
- 'tobacco':('tobacco_flower_dried','plot','tobacco',3,48,0),
- 'lily':('lily_flower_dried','plot','lily_leaf',3,48,0),
+ 'molineria':('molineria_flower_dried','plot','molineria',3,60,0),
+ 'tobacco':('tobacco_flower_dried','plot','tobacco',3,72,0),
+ 'lily':('lily_flower_dried','plot','lily_leaf',3,60,0),
  'herb':('herb_flower_dried','plot','herb_leaf',3,48,0),
- 'psychotria':('psychotria_berry_dried','plot','psychotria_berry',3,48,0),
- 'quassia':('quassia_flower_dried','large_plot','quassia_flower',2,72,0),
- 'brazil_tree':('brazil_nut','large_plot','long_stick',2,96,0),
- 'bamboo':('bamboo_stick','large_plot','long_bamboo',2,72,0)}
+ 'psychotria':('psychotria_berry_dried','plot','psychotria_berry',3,72,0),
+ 'quassia':('quassia_flower_dried','large_plot','quassia_flower',2,96,0),
+ 'brazil_tree':('brazil_nut','large_plot','long_stick',2,120,0),
+ 'bamboo':('bamboo_stick','large_plot','long_bamboo',2,96,0)}
+# Plots saved before cycle targets were recorded finish their current cycle at the old rate.
+LEGACY_CROP_HOURS={
+ 'banana':(72, 36),
+ 'nut':(72, 36),
+ 'soursop':(72, 36),
+ 'monstera':(72, 48),
+ 'cassava':(48, 0),
+ 'molineria':(48, 0),
+ 'tobacco':(48, 0),
+ 'lily':(48, 0),
+ 'psychotria':(48, 0),
+ 'quassia':(72, 0),
+ 'brazil_tree':(96, 0),
+ 'bamboo':(72, 0),
+}
 SEEDS={'banana':('banana_seed',1),'orange_fruit':('orange_seed',1),'soursop':('soursop_seed',1),'cassava':('cassava_root',2),'molineria':('molineria_flower',1),'tobacco':('tobacco_flower',1),'lily_leaf':('lily_flower',1),'herb_leaf':('herb_flower',1)}
 DRY_SEEDS={k[0][:-6]:k[0] for k in CROPS.values() if k[0].endswith('_dried')}
 FERT={'animal_dung':10,'spoiled':8,'spoiled_banana':12,'spoiled_cassava':60,'spoiled_malanga':46,'spoiled_blue_mushroom':8,'spoiled_mushroom':8,'spoiled_yellow_mushroom':4,'spoiled_nut':6,'spoiled_brazil_nut':4,'spoiled_orange_fruit':6,'spoiled_soursop':8,'compost':50}
@@ -221,7 +236,15 @@ def local_sites():
   if legacy or c.get('projects'):
    c['sites'].append({'terrain':'empty','buildings':legacy,'project':None,'legacy':True})
   for k in c.get('projects',{}):c['sites'].append({'terrain':'empty','buildings':[],'project':k,'legacy':True})
- return c['sites']
+ sites=c['sites']
+ if not any('exit_direction' in site for site in sites):
+  for direction in DIRECTIONS:
+   route=terrain_exit(s['x'],s['y'],direction)
+   if route and route[2]!='trail':
+    kind=route[2]
+    terrain=('mountain_edge' if direction=='E' else 'valley_wall') if kind=='cliff' else kind
+    sites.append({'terrain':terrain,'exit_direction':direction,'buildings':[],'project':None})
+ return sites
 # v0.25: independent local resource nodes. Values are adaptation parameters,
 # not extracted Green Hell spawn tables. (min nodes, max nodes, hours, min yield, max yield)
 RESOURCE_GROUPS={
@@ -379,6 +402,11 @@ def plots(c):
  return c['plots']
 def new_plot(c,b):
  plots(c).append({'box':b,'crop':None,'soil':0,'fert':0,'growth':0,'repeat':False,'tilled':True});c[b]=True
+def crop_goal(q):
+ crop=q['crop']
+ hours=LEGACY_CROP_HOURS.get(crop,CROPS[crop][4:])
+ return q.get('growth_goal',hours[int(q['repeat'])])
+
 def farm_tick(c,h):
  for q in plots(c):
   if not c.get(q['box']):continue
@@ -386,7 +414,7 @@ def farm_tick(c,h):
   if s['weather']!='晴' and not covered_site(c,plot_site(c,q)):q['soil']=min(100,q['soil']+10*h)
   wet=min(dt,q['soil']/2);q['soil']=max(0,q['soil']-2*dt)
   if q['crop']:
-   spec=CROPS[q['crop']];goal=spec[5] if q['repeat'] else spec[4]
+   goal=crop_goal(q)
    boost=min(wet,q['fert']/1.5);actual=min(wet,max(0,goal-q['growth']))
    q['growth']=min(goal,q['growth']+actual+.5*min(boost,actual));q['fert']=max(0,q['fert']-1.5*min(boost,actual))
  if c.get('composter') and c.get('compost_stock',0)>=100:c['compost_left']=max(0,c.get('compost_left',24)-h)
@@ -653,8 +681,7 @@ def native_round(cmd,choice):
  else:
   dirs={'N':(0,-1),'S':(0,1),'E':(-1,0),'W':(1,0)}
   if choice.upper() not in dirs:die('逃跑方向：flee N/S/E/W')
-  dx,dy=dirs[choice.upper()];x,y=s['x']+dx,s['y']+dy
-  if not(25<=x<=53 and 16<=y<=33):die('地图边界')
+  x,y,route=route_for_move(choice.upper(),'run',fleeing=True)
   if rr.random()<.45:armor_hit(rr.choice(LIMBS),'bleed',8);print('撤离时被反击')
   # Enemy stays at the original location, never voluntarily flees.
   c0=camp();targets=[k for k in BUILD if c0.get(k)]
@@ -664,10 +691,11 @@ def native_round(cmd,choice):
     if destroyed in q['buildings']:q['buildings'].remove(destroyed)
    print('野人破坏了',destroyed)
   c0.setdefault('wounded_natives',[]).append(n);s.pop('native_active',None);s['enemy']=None
-  dx,dy=dirs[choice.upper()];s['x']+=dx;s['y']+=dy;s.pop('player_site',None);s.pop('poison_threat',None)
+  remember_route(x,y,route)
+  s['x'],s['y']=x,y;s.pop('player_site',None);s.pop('poison_threat',None)
   if key() not in s['seen']:s['seen'].append(key())
   discover();print('撤离至',key(),'野人留在',n['coord'])
-  return (NATIVE_ROUND_HOURS+travel_hours(s['x'],s['y'],'run'))/ACTION_TIME_FACTOR
+  return (NATIVE_ROUND_HOURS+travel_hours(s['x'],s['y'],'run')*ROUTE_TIME[route])/ACTION_TIME_FACTOR
  return NATIVE_ROUND_HOURS/ACTION_TIME_FACTOR
 def jaguar_round(cmd,choice):
  if cmd=='flee':die('美洲豹比你快，无法撤离；使用 fight [武器] 迎战')
@@ -741,6 +769,75 @@ ACTION_TIME_FACTOR=.2
 GRID_METERS=100
 TRAVEL_SPEED={'careful':320,'normal':400,'run':400/.75}
 TERRAIN_FACTOR={'forest':1.2,'grove':1,'river':1.3,'ridge':1.5}
+DIRECTIONS={'N':(0,-1),'S':(0,1),'E':(-1,0),'W':(1,0)}
+# Each escarpment has open routes around both ends and marked crossings inside it.
+# The key is the smaller W coordinate shared by the two sides.
+ESCARPMENTS={
+ 37:(19,27,23,26),
+ 41:(21,30,24,28),
+ 45:(20,28,23,27),
+ 48:(24,32,27,30),
+ 51:(17,25,20,23),
+}
+ROUTE_NAMES={'trail':'林路','cliff':'峭壁','bridge':'独木桥','uphill':'上坡','downhill':'下坡'}
+ROUTE_TIME={'trail':1,'bridge':1.6,'uphill':1.7,'downhill':1.3}
+
+def terrain_exit(x,y,direction):
+ dx,dy=DIRECTIONS[direction]
+ nx,ny=x+dx,y+dy
+ if not (25<=nx<=53 and 16<=ny<=33):return None
+ kind='trail'
+ if dx and min(x,nx) in ESCARPMENTS:
+  first,last,bridge,slope=ESCARPMENTS[min(x,nx)]
+  if first<=y<=last:
+   kind='bridge' if y==bridge else ('uphill' if dx>0 else 'downhill') if y==slope else 'cliff'
+ elif dy and cell(x,y)!=cell(nx,ny) and 'ridge' in (cell(x,y),cell(nx,ny)):
+  kind='uphill' if cell(nx,ny)=='ridge' else 'downhill'
+ return nx,ny,kind
+
+def route_for_move(direction,pace,index=None,fleeing=False):
+ if direction not in DIRECTIONS:die('方向错误，使用 N/S/E/W')
+ route=terrain_exit(s['x'],s['y'],direction)
+ if not route:die('地图边界')
+ x,y,kind=route
+ if kind=='cliff':die(f'{direction} 是峭壁，无法直走；沿边寻找坡道或独木桥')
+ if fleeing and kind=='bridge':die('独木桥太窄，奔逃时无法通过；另找出口')
+ if not fleeing and kind!='trail':
+  slot=next(j for j,q in enumerate(local_sites()) if q.get('exit_direction')==direction)
+  if str(slot)!=index:die(f'{direction} 是{ROUTE_NAMES[kind]}，用 move {direction} careful {slot} 通过')
+  if pace=='run' or (kind=='bridge' and pace!='careful'):die('坡道不能奔跑；独木桥须谨慎通行')
+ return x,y,kind
+
+def remember_route(x,y,kind):
+ if kind=='trail':return
+ label=f'{key()} → {x},{y}'
+ s.setdefault('known_routes',{})[label]=ROUTE_NAMES[kind]
+
+def show_routes():
+ for direction in DIRECTIONS:
+  route=terrain_exit(s['x'],s['y'],direction)
+  if not route:continue
+  _,_,kind=route
+  if kind=='trail':print(direction,ROUTE_NAMES[kind]);continue
+  slot=next(j for j,q in enumerate(local_sites()) if q.get('exit_direction')==direction)
+  print(direction,ROUTE_NAMES[kind],f'{slot} 号地块')
+
+def show_visible():
+ hour=s['time']%24
+ fire=camp().get('fire_until',0)>s['time']
+ torch=s.get('torch_until',0)>s['time']
+ radius=3 if torch or fire or (6<=hour<18 and s['weather']!='暴雨') else 1
+ origin=(s['x'],s['y']);visible={origin};frontier=[origin]
+ for _ in range(radius):
+  following=[]
+  for x,y in frontier:
+   for direction in DIRECTIONS:
+    route=terrain_exit(x,y,direction)
+    if route and route[2]!='cliff' and route[:2] not in visible:
+     visible.add(route[:2]);following.append(route[:2])
+  frontier=following
+ print('当前视野',radius,'格；可见地形:',{f'{x},{y}':cell(x,y) for x,y in sorted(visible)})
+
 def travel_hours(x,y,pace):
  return GRID_METERS/TRAVEL_SPEED[pace]*TERRAIN_FACTOR[cell(x,y)]*(1+max(0,weight()-50)/15)
 def action_hours(h):
@@ -912,9 +1009,10 @@ if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready'],v.get('site')) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
-if cmd=='help':print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；美洲豹只能 fight，可打退或击杀；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX 资源点查询与移除树桩');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；美洲豹只能 fight，可打退或击杀；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX 资源点查询与移除树桩');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run] [地块编号]；look 查看出口');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
-if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
+if cmd=='plots':
+ print([(j,{**q,'growth_goal':crop_goal(q)} if q['crop'] else q) for j,q in enumerate(plots(c))]);raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
 if cmd=='animals':print(list(enumerate(c.get('animals',[]))));raise SystemExit
 if cmd=='status':status();raise SystemExit
@@ -923,12 +1021,15 @@ if cmd=='food_values':
  print({k:{'carb':v[0],'fat':v[1],'protein':v[2],'water':v[3],'energy':FOOD_ENERGY.get(k,0),'sanity':SANITY_FOOD.get(k,0),'poison':FOOD_POISON.get(k,0)-(1 if k=='water_lily' else 0),'parasites':FOOD_PARASITES.get(k,0),'shelf_hours':SHELF_LIFE.get(k,v[4])} for k,v in FOOD.items() if not i or i==k});raise SystemExit
 if cmd=='food_timers':print('保质期小时',SHELF_LIFE,'背包剩余小时',freshness(s['bag']),'地面',freshness(c.get('ground',{})),'库存',{k:freshness(v) for k,v in c.get('storage_bins',{}).items()},'加工槽',c.get('jobs',[]),'烹饪槽',c.get('food_slots',[]));raise SystemExit
 if cmd=='bag':print({k:len(v) for k,v in s['bag'].items() if v});print('逐件耐久',durable_items());raise SystemExit
-if cmd=='map':print('每格边长（文字版自定）:',GRID_METERS,'米；已探索:',s['seen']);raise SystemExit
+if cmd=='map':
+ print('每格边长（文字版自定）:',GRID_METERS,'米；已探索:',s['seen'])
+ print('走过的坡道和独木桥:',s.get('known_routes',{}));raise SystemExit
 if cmd=='recipes':print('制作',REC,'建造',BUILD);raise SystemExit
 if cmd=='inspect':print(list(enumerate(s['wounds'])));raise SystemExit
 if cmd=='hygiene':print('脏污',round(s['dirt'],2),'/5；水蛭',sum(w['type']=='leech' for w in s['wounds']),'；失眠',s.get('insomnia',0),'；理智',round(t['sanity'],1),'；持续清醒',round(s.get('awake_hours',0),1),'小时');print('理智每小时疾病损耗',SANITY_DRAIN,'寄生虫每个0.5；低于40幻听，低于20可能幻象，0风险增大。');raise SystemExit
 if cmd=='resources':print('本地资源点（当前可采/总点/最近恢复小时）',resource_report());print('地表资源规则',RESOURCE_GROUPS,'植被再生小时',REGROW_HOURS);raise SystemExit
-if cmd=='look':print('本地资源点:',resource_report());print('地块:',[(j,q['terrain'],q['buildings'],q.get('project'),{k:len(v) for k,v in q.get('objects',{}).items() if v}) for j,q in enumerate(local_sites())]);status();raise SystemExit
+if cmd=='look':
+ show_visible();show_routes();print('本地资源点:',resource_report());print('地块:',[(j,q['terrain'],q['buildings'],q.get('project'),{k:len(v) for k,v in q.get('objects',{}).items() if v}) for j,q in enumerate(local_sites())]);status();raise SystemExit
 if s['dead']:die('已死亡')
 if s['enemy'] and cmd not in ('fight','flee'):die('先处理威胁')
 if any(hands().values()) and cmd not in ('pickup','drop','stash','retrieve','move','build','craft','harvest','chop','gather','bricks','avoid','flee','fight'):die('双手搬运中，先放下材料')
@@ -1262,17 +1363,17 @@ elif cmd=='gather':
  if i=='iron_ore':tool_use([(PICKS,6)])
  _,_,_,y0,y1=resource_spec(name);n=r.randint(y0,y1);resource_mark(name,node);produce({i:n});exposure(1);hazard();h=1
 elif cmd=='move':
- s.pop('player_site',None)
- d={'N':(0,-1),'S':(0,1),'E':(-1,0),'W':(1,0)}.get(i.upper());
- if not d:die('方向错误')
- x,y=s['x']+d[0],s['y']+d[1]
- if not(25<=x<=53 and 16<=y<=33):die('地图边界')
  pace=args[1] if len(args)>1 else 'normal'
  if pace not in ('careful','normal','run'):die('速度 careful/normal/run')
- s.pop('poison_threat',None);c.pop('elevated',None);s['x'],s['y']=x,y;discover()
+ x,y,route=route_for_move(i.upper(),pace,args[2] if len(args)>2 else None)
+ s.pop('player_site',None);s.pop('poison_threat',None);c.pop('elevated',None)
+ remember_route(x,y,route)
+ s['x'],s['y']=x,y;discover()
  if key() not in s['seen']:s['seen'].append(key())
  if s.get('carried_mud') or has('mud_brick') or (cell(x,y)=='river' and s['weather']!='晴'):s['dirt']=min(5,s['dirt']+1)
- h=travel_hours(x,y,pace);print(f'移动 {GRID_METERS} 米，预计游戏时间 {h*60:.1f} 分钟');hazard(pace);exposure(h)
+ h=travel_hours(x,y,pace)*ROUTE_TIME[route]
+ print(f'经{ROUTE_NAMES[route]}移动 {GRID_METERS} 米，预计游戏时间 {h*60:.1f} 分钟')
+ hazard(pace);exposure(h)
 elif cmd in ('craft','build'):
  table=REC if cmd=='craft' else BUILD
  if i not in table:die('未知配方')
@@ -1523,16 +1624,18 @@ elif cmd=='plant':
  if crop not in CROPS:die('未知作物，使用 crops')
  spec=CROPS[crop];q=getplot(c,args[1] if len(args)>1 else '0')
  if q['box']!=spec[1] or q['crop'] or not q['tilled']:die('需要合适的空种植箱及翻土')
- take(spec[0]);q.update(crop=crop,growth=0,repeat=False)
+ take(spec[0]);q.update(crop=crop,growth=0,repeat=False,growth_goal=spec[4])
 elif cmd=='harvest':
  q=getplot(c,i or '0')
  if not q['crop']:die('未种植')
- spec=CROPS[q['crop']];goal=spec[5] if q['repeat'] else spec[4]
+ spec=CROPS[q['crop']];goal=crop_goal(q)
  if q['growth']<goal:die('未成熟')
  if not add(spec[2],spec[3]):die('背包满')
  print('收获',spec[2],spec[3]);q['growth']=0
- if spec[5]:q['repeat']=True
- else:q.update(crop=None,repeat=False,tilled=False)
+ if spec[5]:q.update(repeat=True,growth_goal=spec[5])
+ else:
+  q.update(crop=None,repeat=False,tilled=False)
+  q.pop('growth_goal',None)
 elif cmd=='till':
  q=getplot(c,i or '0')
  if q['crop']:die('先收获作物')
