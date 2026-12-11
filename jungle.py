@@ -95,6 +95,7 @@ TOOLS.update(PICKS|{'four_pronged_spear'})
 WEAPONS.update({'tribal_spear':(.78,100),'tribal_bow':(.82,100),'tribal_axe':(.72,100)})
 TOOLS.update({'tribal_spear','tribal_bow','tribal_axe'});AXES.add('tribal_axe')
 BOWS={'bow','bamboo_bow','tribal_bow'}
+BOW_MIN_ENERGY=25
 DURABLE=TOOLS|BLADES|(FIRETOOLS-{'plank'})|{'armor'}
 ARMORS={'armor':.45,'leaf_armor':.25,'stick_armor':.45,'bamboo_armor':.55,'bone_armor':.7,'armadillo_armor':.85,'metal_armor':.95}
 LIMBS=('left_arm','right_arm','left_leg','right_leg')
@@ -581,7 +582,9 @@ def pay(d):
 NATIVE_HP=100
 NATIVE_ROUND_HOURS=1/6
 NATIVE_BLEED_RATE=20
-NATIVE_DAMAGE={'weak_spear':24,'spear':38,'stone_spear':42,'bone_spear':44,'bamboo_spear':30,'four_pronged_spear':25,'tribal_spear':48,'bow':40,'bamboo_bow':40,'tribal_bow':45,'tribal_axe':40}
+JAGUAR_HP=90
+JAGUAR_RETREAT_HP=30
+WEAPON_DAMAGE={'weak_spear':24,'spear':38,'stone_spear':42,'bone_spear':44,'bamboo_spear':30,'four_pronged_spear':25,'tribal_spear':48,'bow':40,'bamboo_bow':40,'tribal_bow':45,'tribal_axe':40}
 def native_state():
  if s.get('enemy')!='native':return None
  n=s.get('native_active')
@@ -589,7 +592,15 @@ def native_state():
   n={'hp':NATIVE_HP,'bleeding':False,'round':0,'coord':key(),'weapon':rng().choice(['tribal_spear','tribal_bow','tribal_axe']),'arrows':[]}
   s['native_active']=n
  return n
+def require_bow_energy():
+ if s['stats']['energy']<BOW_MIN_ENERGY:die(f'精力不足，拉不开弓（至少 {BOW_MIN_ENERGY} 点）；请换武器')
+
+def available_weapons():
+ can_shoot=has('arrow') and s['stats']['energy']>=BOW_MIN_ENERGY
+ return [weapon for weapon in WEAPONS if has(weapon) and (weapon not in BOWS or can_shoot)]
+
 def shoot_arrow():
+ require_bow_energy()
  vals=s['bag'].get('arrow',[])
  if not vals:die('缺少箭')
  j=max(range(len(vals)),key=lambda k:decode_dur(vals[k]));v=vals.pop(j);d=decode_dur(v)-1
@@ -619,7 +630,8 @@ def resume_native():
 def native_round(cmd,choice):
  n=native_state();rr=rng();n['round']+=1
  if cmd=='fight':
-  available=[k for k in WEAPONS if has(k) and (k not in BOWS or has('arrow'))]
+  available=available_weapons()
+  if choice in BOWS and has(choice):require_bow_energy()
   if choice and choice!='fist' and choice not in available:die('指定武器不可用')
   w=None if choice=='fist' else choice or max(available,key=lambda k:WEAPONS[k][0],default=None)
   hit=rr.random()<(WEAPONS[w][0] if w else .35)
@@ -630,7 +642,7 @@ def native_round(cmd,choice):
     else:ground().setdefault('arrow',[]).append(v)
   if hit:
    if w:wear(w,1)
-   n['hp']=max(0,n['hp']-NATIVE_DAMAGE.get(w,10));n['bleeding']=n['bleeding'] or w is not None
+   n['hp']=max(0,n['hp']-WEAPON_DAMAGE.get(w,10));n['bleeding']=n['bleeding'] or w is not None
    print('命中；野人生命',round(n['hp'],1))
   else:print('攻击落空')
   if n['hp']<=1e-8:
@@ -657,6 +669,42 @@ def native_round(cmd,choice):
   discover();print('撤离至',key(),'野人留在',n['coord'])
   return (NATIVE_ROUND_HOURS+travel_hours(s['x'],s['y'],'run'))/ACTION_TIME_FACTOR
  return NATIVE_ROUND_HOURS/ACTION_TIME_FACTOR
+def jaguar_round(cmd,choice):
+ if cmd=='flee':die('美洲豹比你快，无法撤离；使用 fight [武器] 迎战')
+ if choice in BOWS and has(choice):require_bow_energy()
+ available=available_weapons()
+ if choice and choice!='fist' and choice not in available:die('指定武器不可用')
+ weapon=None if choice=='fist' else choice or max(available,key=lambda w:WEAPONS[w][0],default=None)
+ hit=r.random()<(WEAPONS[weapon][0] if weapon else .15)
+ if weapon in BOWS:
+  arrow=shoot_arrow()
+  if arrow is not None:ground().setdefault('arrow',[]).append(arrow)
+ hp=s.get('jaguar_hp',JAGUAR_HP)
+ if hit:
+  if weapon:wear(weapon,1)
+  damage=WEAPON_DAMAGE.get(weapon,10)
+  if weapon in BOWS:headshot_chance=.25
+  elif weapon and 'spear' in weapon:headshot_chance=.15
+  elif weapon:headshot_chance=.10
+  else:headshot_chance=.05
+  headshot=r.random()<headshot_chance
+  damage*=2 if headshot else 1
+  hp=max(0,hp-damage)
+  print('头部暴击' if headshot else '命中',f'造成 {damage} 点伤害；美洲豹生命 {hp}')
+ else:print('攻击落空')
+ if hp==0:
+  c.setdefault('carcasses',[]).append({'species':'jaguar','expires':s['time']+20})
+  print('击杀美洲豹；使用 butcher jaguar 采收')
+ elif hp<=JAGUAR_RETREAT_HP:print('美洲豹受伤逃走了')
+ else:
+  s['jaguar_hp']=hp
+  if r.random()<.6:armor_hit(r.choice(LIMBS),'bleed',10);print('美洲豹反击命中')
+  else:print('美洲豹反击落空')
+  return 2
+ s['enemy']=None
+ s.pop('jaguar_hp',None)
+ return 2
+
 def status():
  minute=round(s['time']*60)
  print('难度:',s.get('difficulty','welcome'));print(f"第{minute//1440+1}天 {minute%1440//60:02d}:{minute%60:02d} | {'旱季' if season_at(s['time'])[0]=='dry' else '雨季'} {s['weather']} | {key()} {cell(s['x'],s['y'])}")
@@ -664,6 +712,7 @@ def status():
  print('生命上限:',round(sum(s['stats'][k] for k in ('carb','fat','protein','water'))/4,1),'食物中毒:',round(s.get('food_poison',0),1))
  if s.get('enemy')=='native':
   n=native_state();print('野人：生命',round(n['hp'],1),'/',NATIVE_HP,'回合',n['round'],'流血',n['bleeding'])
+ if s.get('enemy')=='jaguar':print('美洲豹：生命',s.get('jaguar_hp',JAGUAR_HP),'/',JAGUAR_HP,'；使用 fight 迎战')
  if local_poison():print('危险预警:',local_poison()['kind'],'仍在附近；avoid 或 move 离开')
  print('手持:',{k:len(v) for k,v in hands().items() if v},'泥巴:',bool(s.get('carried_mud')))
  print('营地:',{k:v for k,v in camp().items() if k not in ('stock','sites','ground','storage_bins')},'| 行动: help / look / gather / move / craft / build / eat / drink / sleep / inspect')
@@ -804,7 +853,10 @@ def hazard(pace='normal'):
   if r.random()<chance:poison_bite(kind);q['bitten']=True
  elif .10<=p<(.19 if s.get('difficulty') in ('king','green_hell') else .16):
   enemies=(['jaguar','anteater'] if d['predators'] else [])+(['native'] if d['tribes'] else [])
-  if enemies:s['enemy']=r.choice(enemies);print('遭遇',s['enemy'],'必须 fight 或 flee。')
+  if enemies:
+   s['enemy']=r.choice(enemies)
+   if s['enemy']=='jaguar':print('遭遇美洲豹！无法撤离，使用 fight [武器] 迎战。')
+   else:print('遭遇',s['enemy'],'必须 fight 或 flee。')
 if a.action=='difficulties':print(DIFFICULTIES);print('custom nutrition=0/.5/1/1.5 sanity=0/1 tribes=0/1 predators=0/1 environment=0/1 permadeath=0/1');raise SystemExit
 if a.action=='new':
  if path.exists():die('存档已存在，请换 --save')
@@ -860,7 +912,7 @@ if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready'],v.get('site')) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
-if cmd=='help':print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX 资源点查询与移除树桩');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；美洲豹只能 fight，可打退或击杀；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX 资源点查询与移除树桩');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
 if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
@@ -1373,6 +1425,8 @@ elif cmd=='treat':
  else:s['wounds'].pop(idx)
 elif cmd in ('fight','flee') and s['enemy']=='native':
  h=native_round(cmd,i)
+elif cmd in ('fight','flee') and s['enemy']=='jaguar':
+ h=jaguar_round(cmd,i)
 elif cmd in ('hunt','fish','fight','flee'):
  if cmd=='fish' and not seasonal_water():die('需要河流')
  if cmd in ('hunt','fish'):name,node=resource_take('game' if cmd=='hunt' else 'fish')
@@ -1383,7 +1437,8 @@ elif cmd in ('hunt','fish','fight','flee'):
   s['enemy']=None;t['energy']-=12;h=1
  else:
   if cmd=='fight' and not s['enemy']:die('无敌人')
-  available=[k for k in WEAPONS if has(k) and (k not in BOWS or has('arrow'))]
+  available=available_weapons()
+  if cmd=='fight' and i in BOWS and has(i):require_bow_energy()
   weapon=max(available,key=lambda k:WEAPONS[k][0]) if available else None
   chance=WEAPONS[weapon][0] if weapon else .15
   if cmd=='fish' and has('four_pronged_spear'):weapon='four_pronged_spear';chance=.85
@@ -1401,7 +1456,7 @@ elif cmd in ('hunt','fish','fight','flee'):
    h=.1
   elif hit:
    if cmd=='fish':resource_mark(name,node);produce({'fish':r.randint(1,2)})
-   elif cmd=='hunt' or s['enemy'] in ('jaguar','anteater'):
+   elif cmd=='hunt' or s['enemy']=='anteater':
     if cmd=='hunt':resource_mark(name,node)
     species=r.choice(['capybara','tapir','peccary','armadillo']) if cmd=='hunt' else s['enemy'];species=armadillo_species(r) if species=='armadillo' else species;c.setdefault('carcasses',[]).append({'species':species,'expires':s['time']+20});print('尸体',species,'使用 butcher')
    print('成功')
