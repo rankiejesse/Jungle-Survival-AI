@@ -301,7 +301,7 @@ def placement(b,idx=None):
   if any(q.get('objects',{}).values()):return False
   if q.get('project'):return q['project']==b
   bs=set(q['buildings']);terrain=q['terrain']
-  if b in bs and b not in ('plot','large_plot'):return False
+  if b in bs:return False
   if b in FLOAT:return terrain=='water' and not bs
   if b in TREE:return terrain==('giant_tree' if 'treehouse' in b else 'large_tree') and not bs
   if b in WATERBUILD:return terrain=='water' and not bs
@@ -832,7 +832,7 @@ if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready'],v.get('site')) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
-if cmd=='help':print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX 资源点查询与移除树桩');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE]');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
+if cmd=='help':print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX 资源点查询与移除树桩');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run]');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [water/dirty_water] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM | clean | breed | pet');raise SystemExit
 if cmd=='crops':print(CROPS);print('肥料',FERT);raise SystemExit
 if cmd=='plots':print(list(enumerate(plots(c))));raise SystemExit
 if cmd=='animal_food':print(FEED);raise SystemExit
@@ -977,15 +977,49 @@ elif cmd=='knock_coconut':
  elif i in WEAPONS and 'spear' in i:tool_use([({i},3)],i)
  else:die('使用 knock_coconut stone / small_stone / 弓 / 矛的英文名称')
  resource_mark(name,node);produce({'green_coconut':r.randint(1,2)});h=.25
+elif cmd=='cancel_blueprint':
+ q=site_at(i);b=q.get('project')
+ if not b:die('此地块没有施工中蓝图')
+ invested=c.get('projects',{}).pop(b,{})
+ q['project']=None
+ for mat,n in invested.items():ground().setdefault(mat,[]).extend([expiry(mat)]*n)
+ print('取消蓝图，已投入材料全部落地',invested);h=.1
 elif cmd=='demolish':
- q=site_at(i);b=args[1] if len(args)>1 else ''
- if b not in q['buildings']:die('指定地块没有此建筑')
- if b not in SUPPORT|ATTACH:die('暂仅支持拆除结构件，功能设施需等待库存迁移支持')
- if b in SUPPORT and len(q['buildings'])>1:die('先拆附属建筑')
+ q=site_at(i);b=args[1] if len(args)>1 else '';idx=int(i)
+ if b not in q['buildings'] or b not in BUILD:die('指定地块没有此建筑')
+ remaining=[v for v in q['buildings'] if v!=b];project=q.get('project')
+ if b in SUPPORT and (remaining or project):die('先拆附属建筑并取消施工蓝图')
+ if b=='wall' and ('mud_wall' in remaining or project=='mud_wall'):die('先拆泥墙或取消泥墙蓝图')
+ if b=='floor' and (any(v not in SUPPORT|ATTACH or v=='ladder' for v in remaining) or project):die('先拆地板上的设施、梯子或施工蓝图')
+ if b in TREE and any('footbridge' in v['buildings'] or v.get('project')=='footbridge' for v in local_sites()):die('先拆除本地连接桥及其蓝图')
+ if c.get('elevated')==idx and b in SUPPORT|{'floor','ladder','climbing_rope','footbridge'}:die('先 descend 返回地面')
+ if b=='pen' and (c.get('animals') or c.get('trough') or c.get('water_trough') or any(v in c.get('projects',{}) for v in ('trough','water_trough'))):die('先清空动物并拆除食水槽及其蓝图')
+ jobkind={'dryer':'dry','smoker':'smoke','charcoal_furnace':'charcoal','forge':'smelt'}.get(b)
+ if jobkind and any(j['kind']==jobkind for j in c.get('jobs',[])):die('先完成并收取设施加工物')
+ if b in ('fire','stone_ring','grill') and (c.get('fire_until',0)>s['time'] or c.get('food_slots') or any(v.get('where')=='fire' and v.get('coord')==key() for v in vessels().values())):die('先灭火并清空烹饪槽及容器')
+ plot=None
+ if b in ('plot','large_plot'):
+  matches=[v for v in plots(c) if v['box']==b and plot_site(c,v)==idx]
+  if matches:plot=matches[0]
  tool_use([(AXES,8)],args[2] if len(args)>2 else None)
  q['buildings'].remove(b)
- if not any(b in z['buildings'] for z in local_sites()):c.pop(b,None)
- h=.5
+ if plot is not None:plots(c).remove(plot)
+ if not any(b in v['buildings'] for v in local_sites()):
+  c.pop(b,None)
+  for mat,vals in bins(c).pop(b,{}).items():ground().setdefault(mat,[]).extend(vals)
+  if b=='mud_mixer':ground().setdefault('mud_brick',[]).extend([-1]*int(c.get('bricks',0)))
+  if b=='beehive':ground().setdefault('honey',[]).extend([expiry('honey')]*int(c.get('honey',0)))
+  for field in {'collector':('rain',),'mud_filter':('cleanwater',),'mud_shower':('shower',),'mud_mixer':('mixmud','mixwater','bricks'),'beehive':('queen','honey'),'composter':('compost_stock','compost_left'),'trough':('feedstock',),'water_trough':('troughwater',),'pen':('animals','dung'),'trap':('checked',)}.get(b,()):c.pop(field,None)
+  if b in TRAPS:
+   for field in ('armed','ready_traps'):c.get(field,{}).pop(b,None)
+  if b in ('fire','stone_ring') and not (c.get('fire') or c.get('stone_ring')):
+   c.pop('fire_until',None);c.pop('embers',None)
+ recovered={};lost={}
+ for mat,n in BUILD[b].items():
+  rate=.25 if mat in ('rope','palm_leaf','banana_leaf','leaf','mud_brick','charcoal') else .6
+  k=int(n*rate);lost[mat]=n-k
+  if k:recovered[mat]=k;ground().setdefault(mat,[]).extend([expiry(mat)]*k)
+ print('拆除完成，材料落地',recovered,'损失',lost);h=.5
 elif cmd=='take_mud':
  if cell(s['x'],s['y'])!='river':die('需要河岸')
  if s.get('carried_mud'):die('一次只能手持一份泥巴')
@@ -1165,12 +1199,15 @@ elif cmd in ('craft','build'):
  if cmd=='build' and i=='mud_filter' and not {'filter','collector'}.issubset(s['unlocked']):die('先发现集水器及净水器')
  if cmd=='build' and i in LOCKED and i not in s['unlocked']:die('蓝图尚未解锁')
  if cmd=='build':
-  stage='stage' in args[1:];idx=next((z for z in args[1:] if z!='stage'),None);qsite=placement(i,idx)
+  stage='stage' in args[1:]; blueprint='blueprint' in args[1:];idx=next((z for z in args[1:] if z not in ('stage','blueprint')),None);qsite=placement(i,idx)
   if i in c.get('projects',{}) and qsite.get('project')!=i:die('先完成已有同类工程')
   if qsite.get('project') and not stage:die('请使用 stage 继续施工')
  if cmd=='build' and i in ('fish_trap','rod_trap','prawn_trap') and not seasonal_water():die('需要水域')
  if cmd=='build' and i in ('trough','water_trough') and not c.get('pen'):die('先建围栏')
  if cmd=='build' and c.get(i) and i not in ('plot','large_plot','frame','floor','roof','wall','mud_wall','ladder','climbing_rope','footbridge') and i not in FLOAT|TREE:die('本坐标已有此功能设施')
+ if cmd=='build' and blueprint:
+  if stage or qsite.get('project'):die('蓝图已存在或参数冲突')
+  qsite['project']=i;c.setdefault('projects',{})[i]={};tick(.05);save();status();raise SystemExit
  if cmd=='build' and stage:
   qsite['project']=i
   progress=c.setdefault('projects',{}).setdefault(i,{})

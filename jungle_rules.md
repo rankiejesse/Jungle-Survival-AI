@@ -215,3 +215,10 @@
 
 ## v0.29 犰狳种类
 v0.29：犰狳总体狩猎资源率不变，生成或捕获犰狳时大犰狳（large_armadillo）15%、小犰狳（small_armadillo）85%；两者均掉肉2、骨2，仅大犰狳掉壳1。旧存档 armadillo 尸体保留原掉落。采收使用 butcher large_armadillo 或 butcher small_armadillo。
+
+
+## v0.30 建筑拆除与蓝图取消（覆盖旧拆除规则）
+- `build ITEM blueprint INDEX` 放置空蓝图，不消耗材料；`build ITEM stage INDEX` 分批施工；`cancel_blueprint INDEX` 取消未完工蓝图，仅返还实际投入的材料（全部落地），释放占地，不消耗工具，基础耗时0.1小时。空蓝图不返还材料。
+- `demolish INDEX BUILDING [AXE]` 用斧拆除任意已建类别，消耗一次工具耐久，基础耗时0.5小时；拆除一次即完成。每类建材分别向下取整：绳、叶、泥砖、木炭返还25%，其他材料返还60%，剩余损失。返还材料落在当前地图格的 ground，不直接进入背包。原版确认成品拆除损失部分材料，但未核实逐类固定比率；以上比例、耗时及蓝图全额返还为本作平衡设定。
+- 拆前必须处理结构依赖（先拆附属件和蓝图、泥墙先于木墙、地板上的设施及梯子先于地板、树屋先拆连接桥；高处先 descend）。储物架和箱子库存原样落地，保留耐久与腐败时间。种植箱移除对应作物；围栏须无动物且拆除食水槽；有加工任务须完成并收取；火堆、石圈和烤架须灭火并清空烹饪槽与容器。拆除设施会清除相应储水、饲料、蜂群、堆肥、陷阱状态等；已产出的泥砖和整数份蜂蜜落地。旧存档按现有配方估算拆除返还，不反向修改存档。
+- 查询 `sites` 获取编号，`ground` 查看掉落，`pickup ITEM ground COUNT` 回收。原版参考：https://greenhell.fandom.com/wiki/Blueprints 、https://wikiwiki.jp/grehell/%E6%97%A7%E5%BB%BA%E7%AF%89 、https://www.reddit.com/r/GreenHell/comments/17cpqfh 。
