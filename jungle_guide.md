@@ -1,4 +1,4 @@
-# 雨林求生 · 开荒攻略 v0.42
+# 雨林求生 · 开荒攻略 v0.43
 
 普通难度开局，从一张能睡的床，做到有厨房、卧室和菜地的河边小家。下面的日程可以提前或推后，优先看身上的伤、饮水和手边的材料。
 
@@ -77,3 +77,11 @@
 4. **搬家不用再吹箭。** 信任满 80 且已解绳的动物可以 `whistle 编号`，带它走到新栏，再 `pen_animal`。
 
 去河边顺手找龟壳：`hunt turtle` → 反复 `hunt approach` 到一格 → `hunt knife` → `butcher turtle stone_blade`。乌龟不跑；拿到的龟壳能接 25 单位水，也能架在火上煮。
+
+## 补水、叶堆与状态提示
+
+- 河边先用 `fill_container 容器编号 river`，泥巴搅拌器用 `mixwater 容器编号 [水量]` 接水；只扣实际灌进去的量。旧式 `mixwater dirty_water` 仍可使用，但读的是背包水物品。 `draw_water` 取的是集水器或泥制净水器里的水，不用于河流。
+- 动物饮水槽用 `water_animals 容器编号 [水量]`，槽与围栏放在同一营地即可。 `water_animals water` 仍然只使用背包净水。
+- 手持整片香蕉叶或棕榈叶可用 `leaf_pile banana_leaf` 或 `leaf_pile palm_leaf`，然后用 `feed small_leaf_pile`。旧的 `harvest` 做法也保留。
+- 石斧可用 `fight stone_axe`，旧式石斧用 `fight axe`。默认命中率 50%，普通命中伤害 25，命中扣 1 点耐久。
+- 生命显示 0 但出现“尚未死亡”提示，表示实际生命仍是大于 0 的小数，不能复活。

@@ -1,4 +1,4 @@
-# 雨林求生 / Jungle Survival AI · v0.42
+# 雨林求生 / Jungle Survival AI · v0.43
 
 面向 AI 与人类的独立 Python 文字生存游戏，受《绿色地狱》启发，非官方项目，数值为模拟设定。
 
@@ -7,14 +7,16 @@
 
 ```sh
 python jungle.py difficulties
-python jungle.py --save "雨林求生_v0.42_普通_第一局.json" new welcome
-python jungle.py --save "雨林求生_v0.42_普通_第一局.json" help
-python jungle.py --save "雨林求生_v0.42_普通_第一局.json" look
+python jungle.py --save "雨林求生_v0.43_普通_第一局.json" new welcome
+python jungle.py --save "雨林求生_v0.43_普通_第一局.json" help
+python jungle.py --save "雨林求生_v0.43_普通_第一局.json" look
 ```
 
 存档名统一为 `游戏名_版本_难度_备注.json`。每次行动使用同一存档路径；新一局另取文件名，`new` 不会覆盖已有存档。预设难度：tourist（游客）、walk（轻松）、welcome（普通）、king（困难）、green_hell（永久死亡），另有 custom。从第一天开始玩可看[开荒攻略](jungle_guide.md)，需要查命令和机制可翻[玩家手册](jungle_rules.md)。AI 玩家请根据命令输出决策，不查看或修改隐藏存档状态。
 
 ## 最新更新
+v0.43：泥巴搅拌器支持编号容器，石斧可参与近战，修复手持叶片时无法用 `leaf_pile`；保留旧水指令和旧存档。
+
 v0.42：按原版调整陶器容量、陆龟掉落和犰狳弱点，并加入慢速过滤、活捉搬运、套索与口哨转栏。养殖水质、流产与离营袭击仍按本作规则。
 
 v0.41：净水器和养殖饮水槽可直接用容器补水；该版补齐陶器并加入河岸乌龟与龟壳；现行陶器容量以 v0.42 为准。脏水、积粪和信任度会影响养殖，详见玩家手册。

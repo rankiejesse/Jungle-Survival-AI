@@ -1,4 +1,4 @@
-# 雨林求生 · 玩家手册 v0.42
+# 雨林求生 · 玩家手册 v0.43
 
 ## 开一局
 
@@ -219,3 +219,11 @@ python3 jungle.py --save my_jungle.json gather stick
 - **吹箭活捉**：`capture capybara` 需要吹箭筒、一个飞镖和本地可用的 `game` 资源点，命中率 80%。可指定水豚 `capybara`、貘 `tapir`、西猯 `peccary`、食蚁兽 `anteater` 或犰狳 `armadillo`（也可指定大小种）。成功后 3 游戏小时内执行 `tie_animal`（消耗一根绳），再用 `carry_animal` 抱起。捆住后 12 游戏小时内应搬走；搬运时可正常或谨慎移动，不可跑。到有空位的兽栏，用 `pen_animal` 放入，接着用 `untie_animal 编号` 解绳，动物才会自动吃喝。`animals` 可看到捕获、搬运和跟随状态。
 - **套索活捉**：`arm_trap snare` 布下套索（默认香蕉饵），12 游戏小时后用 `collect_trap snare` 检查。成功时是已固定的活物，不是肉；用 `carry_animal` 取下并抱走，再入栏解绳。和简易陷阱一样，必须有可用的 `game` 资源点才有 65% 的捕获率；成功后从水豚、貘、西猯、犰狳中抽取。
 - **口哨转栏**：已解绳且信任达到 80 时用 `whistle 编号`，带它移动到目的兽栏后用 `pen_animal`。保留名字、信任和妊娠状态。搬运或跟随期间依然消耗食水，妊娠暂停并在重新入栏后续算。正在抱动物时可用 `drop_animal` 临时放下，放下后有 12 游戏小时可以抱回。
+
+## 补水、叶堆与状态提示
+
+- 河边先用 `fill_container 容器编号 river`，泥巴搅拌器用 `mixwater 容器编号 [水量]` 接水；只扣实际灌进去的量。旧式 `mixwater dirty_water` 仍可使用，但读的是背包水物品。 `draw_water` 取的是集水器或泥制净水器里的水，不用于河流。
+- 动物饮水槽用 `water_animals 容器编号 [水量]`，槽与围栏放在同一营地即可。 `water_animals water` 仍然只使用背包净水。
+- 手持整片香蕉叶或棕榈叶可用 `leaf_pile banana_leaf` 或 `leaf_pile palm_leaf`，然后用 `feed small_leaf_pile`。旧的 `harvest` 做法也保留。
+- 石斧可用 `fight stone_axe`，旧式石斧用 `fight axe`。默认命中率 50%，普通命中伤害 25，命中扣 1 点耐久。
+- 生命显示 0 但出现“尚未死亡”提示，表示实际生命仍是大于 0 的小数，不能复活。

@@ -707,7 +707,9 @@ def feed_water_trough(c,args):
   debit_water(src,n)
  elif value in WATERS and len(args)==1:
   if space<25-1e-6:die('不足一份饮水空间；可用编号倒少量水')
-  q=value;n=25.;take(q)
+  q=value;n=25.
+  if not has(q):die('背包缺少 '+q+'；水若在容器里，先用 containers 查编号，再用 water_animals 编号 [水量]')
+  take(q)
  else:die('需要饮水槽和水，使用 water_animals 容器编号 [水量]')
  c['troughwater']=min(100,c.get('troughwater',0)+n)
  if q=='dirty_water':c['trough_dirty']=c.get('trough_dirty',0)+n
@@ -1150,9 +1152,15 @@ def native_state():
 def require_bow_energy():
  if s['stats']['energy']<BOW_MIN_ENERGY:die(f'精力不足，拉不开弓（至少 {BOW_MIN_ENERGY} 点）；请换武器')
 
-def available_weapons():
+COMBAT_AXES={'stone_axe':(.50,25),'axe':(.50,25)}
+def combat_hit(w):
+ return COMBAT_AXES[w][0] if w in COMBAT_AXES else WEAPONS[w][0]
+def combat_damage(w):
+ return COMBAT_AXES[w][1] if w in COMBAT_AXES else WEAPON_DAMAGE.get(w,10)
+
+def available_weapons(combat=False):
  can_shoot=has('arrow') and s['stats']['energy']>=BOW_MIN_ENERGY
- return [weapon for weapon in WEAPONS if has(weapon) and (weapon not in BOWS or can_shoot)]
+ return [weapon for weapon in (list(WEAPONS)+list(COMBAT_AXES) if combat else WEAPONS) if has(weapon) and (weapon not in BOWS or can_shoot)]
 
 def shoot_arrow():
  require_bow_energy()
@@ -1296,11 +1304,11 @@ def resume_native():
 def native_round(cmd,choice):
  n=native_state();rr=rng();n['round']+=1
  if cmd=='fight':
-  available=available_weapons()
+  available=available_weapons(combat=True)
   if choice in BOWS and has(choice):require_bow_energy()
   if choice and choice!='fist' and choice not in available:die('指定武器不可用')
-  w=None if choice=='fist' else choice or max(available,key=lambda k:WEAPONS[k][0],default=None)
-  hit=rr.random()<(WEAPONS[w][0] if w else .35)
+  w=None if choice=='fist' else choice or max(available,key=combat_hit,default=None)
+  hit=rr.random()<(combat_hit(w) if w else .35)
   if w in BOWS:
    v=shoot_arrow()
    if v is not None:
@@ -1308,7 +1316,7 @@ def native_round(cmd,choice):
     else:ground().setdefault('arrow',[]).append(v)
   if hit:
    if w:wear(w,1)
-   n['hp']=max(0,n['hp']-WEAPON_DAMAGE.get(w,10));n['bleeding']=n['bleeding'] or w is not None
+   n['hp']=max(0,n['hp']-combat_damage(w));n['bleeding']=n['bleeding'] or w is not None
    print('命中；野人生命',round(n['hp'],1))
   else:print('攻击落空')
   if n['hp']<=1e-8:
@@ -1341,17 +1349,17 @@ def native_round(cmd,choice):
 def jaguar_round(cmd,choice):
  if cmd=='flee':die('美洲豹比你快，无法撤离；使用 fight [武器] 迎战')
  if choice in BOWS and has(choice):require_bow_energy()
- available=available_weapons()
+ available=available_weapons(combat=True)
  if choice and choice!='fist' and choice not in available:die('指定武器不可用')
- weapon=None if choice=='fist' else choice or max(available,key=lambda w:WEAPONS[w][0],default=None)
- hit=r.random()<(WEAPONS[weapon][0] if weapon else .15)
+ weapon=None if choice=='fist' else choice or max(available,key=combat_hit,default=None)
+ hit=r.random()<(combat_hit(weapon) if weapon else .15)
  if weapon in BOWS:
   arrow=shoot_arrow()
   if arrow is not None:ground().setdefault('arrow',[]).append(arrow)
  hp=s.get('jaguar_hp',JAGUAR_HP)
  if hit:
   if weapon:wear(weapon,1)
-  damage=WEAPON_DAMAGE.get(weapon,10)
+  damage=combat_damage(weapon)
   if weapon in BOWS:headshot_chance=.25
   elif weapon and 'spear' in weapon:headshot_chance=.15
   elif weapon:headshot_chance=.10
@@ -1378,6 +1386,8 @@ def status():
  minute=round(s['time']*60)
  print('难度:',s.get('difficulty','welcome'));print(f"第{minute//1440+1}天 {minute%1440//60:02d}:{minute%60:02d} | {'旱季' if season_at(s['time'])[0]=='dry' else '雨季'} {s['weather']} | {key()} {cell(s['x'],s['y'])}")
  print(' '.join(f'{k}:{round(v)}' for k,v in s['stats'].items()),f"负重:{weight():.1f}/50 | 异常:{len(s['wounds'])} | 寄生虫:{s['parasites']} | 发热:{s['fever']:.1f} | 污垢:{s['dirt']}")
+ if 0<s['stats']['health'] and round(s['stats']['health'])==0:
+  print('提示：生命显示 0 是四舍五入，实际仍大于 0，尚未死亡。')
  print('生命上限:',round(sum(s['stats'][k] for k in ('carb','fat','protein','water'))/4,1),'食物中毒:',round(s.get('food_poison',0),1))
  if s.get('enemy')=='native':
   n=native_state();print('野人：生命',round(n['hp'],1),'/',NATIVE_HP,'回合',n['round'],'流血',n['bleeding'])
@@ -1681,7 +1691,7 @@ if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],roun
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
 if cmd=='help':print('活捉：capture 物种 → tie_animal → carry_animal → move → pen_animal → untie_animal 编号；套索：arm_trap snare → collect_trap snare（活捉已固定）→ carry_animal。信任≥80：whistle 编号 → move → pen_animal 转栏。animals 查看，drop_animal 临时放下。')
 if cmd=='help':print('普通／竹制净水器：filter_status 查地块；place_container 容器编号 ground 净水器地块；filter_water 源编号 load [水量] 或 filter_water 源编号 接水编号 [水量]（自动摆放），再等净水滤出。若同格也有泥净水器，用 load 明确倒进普通净水器。')
-if cmd=='help':print('主动打猎：hunt 观察（五格）；hunt status 查猎物；hunt approach 靠近一格；hunt shoot [BOW] 放箭；hunt axe [AXE] 处理近处停住的犰狳；hunt track 追血迹或走到尸体旁；hunt turtle 在有水河岸找龟，靠近后 hunt knife；hunt leave 放弃。距离是当前地图格内的猎物距离。');print('困难档 king：在完工屋顶的同格或上下左右相邻一格执行 save_checkpoint；睡床不存复活点。死亡后用 recover。');print('blueprints 查已知蓝图；blueprints locked 查缺失条件；building ITEM 查单项');print('野人搏斗：fight [WEAPON/fist] 每次一回合；flee N/S/E/W；美洲豹只能 fight，可打退或击杀；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX | gather larva INDEX | collect_nest INDEX | mount_torch INDEX | gate open/close | elevator INDEX | move DIR sled | fill_insects ITEM | pottery bowl/big_bowl/bottle | stretch_frog | pickup dead_bird | butcher rotten_carcass');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run] [地块编号]；look 查看出口');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water 源容器编号 [接水容器编号] [水量]；旧式 filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [水物品/容器编号/torch] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE [接水容器编号] [水量] | shower | mixwater ITEM | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [容器编号/water/unsafe_water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM/容器编号 [水量] | clean | breed | pet');raise SystemExit
+if cmd=='help':print('主动打猎：hunt 观察（五格）；hunt status 查猎物；hunt approach 靠近一格；hunt shoot [BOW] 放箭；hunt axe [AXE] 处理近处停住的犰狳；hunt track 追血迹或走到尸体旁；hunt turtle 在有水河岸找龟，靠近后 hunt knife；hunt leave 放弃。距离是当前地图格内的猎物距离。');print('困难档 king：在完工屋顶的同格或上下左右相邻一格执行 save_checkpoint；睡床不存复活点。死亡后用 recover。');print('blueprints 查已知蓝图；blueprints locked 查缺失条件；building ITEM 查单项');print('野人搏斗：fight [WEAPON/fist] 每次一回合（可用 stone_axe 或旧式 axe）；flee N/S/E/W；美洲豹只能 fight，可打退或击杀；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX | gather larva INDEX | collect_nest INDEX | mount_torch INDEX | gate open/close | elevator INDEX | move DIR sled | fill_insects ITEM | pottery bowl/big_bowl/bottle | stretch_frog | pickup dead_bird | butcher rotten_carcass');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run] [地块编号]；look 查看出口');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water 源容器编号 [接水容器编号] [水量]；旧式 filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [水物品/容器编号/torch] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE [接水容器编号] [水量] | shower | mixwater 容器编号 [水量] / mixwater 水物品 | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [容器编号/water/unsafe_water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM/容器编号 [水量] | clean | breed | pet');raise SystemExit
 if cmd=='filter_status':
  local_sites();site=filter_site(c)
  if site is None:die('本格没有普通或竹制净水器')
@@ -1718,7 +1728,7 @@ if cmd=='look':
  show_visible();show_routes();surface_findings(c);print('本地资源点:',resource_report());print('地块:',[(j,q['terrain'],q['buildings'],q.get('project'),{k:len(v) for k,v in q.get('objects',{}).items() if v}) for j,q in enumerate(local_sites())]);status();raise SystemExit
 if s['dead']:die('已死亡')
 if s['enemy'] and cmd not in ('fight','flee'):die('先处理威胁')
-if any(hands().values()) and cmd not in ('pickup','drop','stash','retrieve','move','build','craft','harvest','chop','gather','bricks','avoid','flee','fight'):die('双手搬运中，先放下材料')
+if any(hands().values()) and cmd not in ('pickup','drop','stash','retrieve','move','build','craft','harvest','chop','gather','bricks','leaf_pile','avoid','flee','fight'):die('双手搬运中，先放下材料')
 if s.get('carried_mud') and cmd not in ('deposit_mud','drop_mud','move','avoid','flee','fight'):die('手持泥巴，先放入搅拌器或 drop_mud')
 h=.5
 if cmd=='save_checkpoint':
@@ -1985,6 +1995,8 @@ elif cmd=='filter_water':
   if c.get('cleanwater',0)>7+1e-8:die('不足一份储水空间')
   take(quality);c['cleanwater']=min(8,c.get('cleanwater',0)+1)
 elif cmd=='draw_water':
+ if i=='river':die('河边取水请用 fill_container 容器编号 river；draw_water 只取设施储水')
+ if i not in ('','mud_filter','collector'):die('使用 draw_water mud_filter/collector [容器编号] [水量]')
  source='cleanwater' if i=='mud_filter' else 'rain'
  if len(args)>1:
   if len(args)>3 or i not in ('mud_filter','collector'):die('使用 draw_water mud_filter/collector 接水容器编号 [水量]')
@@ -2004,8 +2016,16 @@ elif cmd=='shower':
  c['shower']-=10;s['dirt']=0
 elif cmd=='mixwater':
  if not c.get('mud_mixer'):die('需要搅拌器')
- if i not in WATERS:die('指定水')
- take(i);c['mixwater']=min(160,c.get('mixwater',0)+25)
+ if i.isdigit() and len(args)<=2:
+  src=water_source(i)
+  amount=min(src['volume'],water_units(args[1] if len(args)>1 else None,src['volume']),max(0,160-c.get('mixwater',0)))
+  if amount<=1e-6:die('搅拌器已满')
+  debit_water(src,amount);c['mixwater']=min(160,c.get('mixwater',0)+amount)
+  print('搅拌器补水',round(amount,3),'单位')
+ elif i in WATERS and len(args)==1:
+  if c.get('mixwater',0)>=160:die('搅拌器已满')
+  take(i);c['mixwater']=min(160,c.get('mixwater',0)+25)
+ else:die('使用 mixwater 容器编号 [水量]，或 mixwater 水物品')
 elif cmd=='mix':
  if not c.get('mud_mixer') or c.get('mixwater',0)<160 or c.get('bricks',0):die('需要空搅拌器及160水')
  need=max(0,2-c.get('mixmud',0));pay({'mud':need,'ash':1} if need else {'ash':1});c['mixmud']=0;c['mixwater']=0;c['bricks']=6;s['dirt']=min(5,s['dirt']+2)
@@ -2363,10 +2383,11 @@ elif cmd in ('fish','fight','flee'):
   s['enemy']=None;t['energy']-=12;h=1
  else:
   if cmd=='fight' and not s['enemy']:die('无敌人')
-  available=available_weapons()
+  available=available_weapons(combat=cmd=='fight')
   if cmd=='fight' and i in BOWS and has(i):require_bow_energy()
-  weapon=max(available,key=lambda k:WEAPONS[k][0]) if available else None
-  chance=WEAPONS[weapon][0] if weapon else .15
+  if cmd=='fight' and i and i!='fist' and i not in available:die('指定武器不可用')
+  weapon=(None if i=='fist' else i) if cmd=='fight' and i else max(available,key=combat_hit,default=None)
+  chance=combat_hit(weapon) if weapon else .15
   if cmd=='fish' and has('four_pronged_spear'):weapon='four_pronged_spear';chance=.85
   if weapon:
    if weapon in BOWS:
