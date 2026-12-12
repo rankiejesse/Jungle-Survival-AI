@@ -1,4 +1,4 @@
-# 雨林求生 · 玩家手册 v0.43
+# 雨林求生 · 玩家手册 v0.44
 
 ## 开一局
 
@@ -223,7 +223,11 @@ python3 jungle.py --save my_jungle.json gather stick
 ## 补水、叶堆与状态提示
 
 - 河边先用 `fill_container 容器编号 river`，泥巴搅拌器用 `mixwater 容器编号 [水量]` 接水；只扣实际灌进去的量。旧式 `mixwater dirty_water` 仍可使用，但读的是背包水物品。 `draw_water` 取的是集水器或泥制净水器里的水，不用于河流。
-- 动物饮水槽用 `water_animals 容器编号 [水量]`，槽与围栏放在同一营地即可。 `water_animals water` 仍然只使用背包净水。
+- 动物饮水槽用 `water_animals 容器编号 [水量]`，槽与围栏放在同一营地即可。 `water_animals water` 优先使用背包净水物品；若没有，则从编号最小的同水质随身容器补最多25单位（不取汤、不取地面或火上容器）。`unsafe_water`、`dirty_water` 同理，仍按原水质规则结算。
 - 手持整片香蕉叶或棕榈叶可用 `leaf_pile banana_leaf` 或 `leaf_pile palm_leaf`，然后用 `feed small_leaf_pile`。旧的 `harvest` 做法也保留。
 - 石斧可用 `fight stone_axe`，旧式石斧用 `fight axe`。默认命中率 50%，普通命中伤害 25，命中扣 1 点耐久。
 - 生命显示 0 但出现“尚未死亡”提示，表示实际生命仍是大于 0 的小数，不能复活。
+
+
+### v0.46 旧客户端兼容说明
+服务器启用 `JUNGLE_LEGACY_V037=1` 后，旧版无参数 hunt 仍一次性狩猎，capture 物种 仍直接入栏，collect_trap snare 仍收肉，单参数普通净水器 filter_water 水质 仍直接产生一份背包净水。关闭兼容模式后使用新版分步狩猎、活捉及慢滤；编号净水、浇水和饮水槽补水在兼容模式中也保留。

@@ -1,0 +1,50 @@
+Command names retained: 134/134
+PASS old_filter
+PASS new_filter
+PASS old_snare
+PASS new_snare
+PASS old_capture
+PASS new_capture
+PASS old_hunt
+PASS new_hunt
+PASS old_draw
+PASS old_water
+PASS new_water
+PASS old_plot
+PASS old_mixer
+PASS old_checkpoint
+PASS invalid amount leaves save intact
+PASS 雨林求生_v0.40_养殖测试_CK.json status
+PASS 雨林求生_v0.40_养殖测试_CK.json look
+PASS 雨林求生_v0.40_养殖测试_CK.json bag
+PASS 雨林求生_v0.40_养殖测试_CK.json containers
+PASS 雨林求生_v0.40_养殖测试_CK.json animals
+PASS 雨林求生_v0.40_养殖测试_CK.json plots
+PASS 雨林求生_v0.40_养殖测试_CK.json food_timers
+PASS 雨林求生_v0.40_养殖测试_CK.json skills
+PASS 雨林求生_v0.40_养殖测试_CK.json sites
+PASS 雨林求生_v0.40_养殖测试_CK.json resources
+PASS 雨林求生_v0.40_养殖测试_CK.json advance + reload
+PASS 雨林求生_v030_普通_许衡第二局.json status
+PASS 雨林求生_v030_普通_许衡第二局.json look
+PASS 雨林求生_v030_普通_许衡第二局.json bag
+PASS 雨林求生_v030_普通_许衡第二局.json containers
+PASS 雨林求生_v030_普通_许衡第二局.json animals
+PASS 雨林求生_v030_普通_许衡第二局.json plots
+PASS 雨林求生_v030_普通_许衡第二局.json food_timers
+PASS 雨林求生_v030_普通_许衡第二局.json skills
+PASS 雨林求生_v030_普通_许衡第二局.json sites
+PASS 雨林求生_v030_普通_许衡第二局.json resources
+PASS 雨林求生_v030_普通_许衡第二局.json advance + reload
+PASS 雨林求生_狩猎测试_CK.json status
+PASS 雨林求生_狩猎测试_CK.json look
+PASS 雨林求生_狩猎测试_CK.json bag
+PASS 雨林求生_狩猎测试_CK.json containers
+PASS 雨林求生_狩猎测试_CK.json animals
+PASS 雨林求生_狩猎测试_CK.json plots
+PASS 雨林求生_狩猎测试_CK.json food_timers
+PASS 雨林求生_狩猎测试_CK.json skills
+PASS 雨林求生_狩猎测试_CK.json sites
+PASS 雨林求生_狩猎测试_CK.json resources
+PASS 雨林求生_狩猎测试_CK.json advance + reload
+Passed 48 runtime checks

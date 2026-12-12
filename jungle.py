@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import argparse,json,random,os,math
 from pathlib import Path
-P=argparse.ArgumentParser(); P.add_argument('--save',default='jungle_save.json'); P.add_argument('action'); P.add_argument('args',nargs='*'); a=P.parse_args(); path=Path(a.save)
+P=argparse.ArgumentParser(); P.add_argument('--save',default='jungle_save.json'); P.add_argument('--legacy-v037',action='store_true',default=os.environ.get('JUNGLE_LEGACY_V037')=='1'); P.add_argument('action'); P.add_argument('args',nargs='*'); a=P.parse_args(); path=Path(a.save)
 FOOD={'banana':(25,0,0,0,48),'nut':(1,35,2,0,48),'coconut':(5,10,0,15,48),'mushroom':(5,0,0,0,24),'raw_meat':(0,8,30,0,12),'cooked_meat':(0,10,40,0,48),'dried_meat':(0,8,32,0,120),'fish':(0,4,20,0,12),'cooked_fish':(0,5,25,0,48),'crop':(35,0,0,0,48)}
 REC={'axe':{'stick':1,'stone':1,'rope':1},'spear':{'long_stick':1,'stone':1,'rope':1},'bow':{'long_stick':1,'rope':1},'arrow':{'stick':1,'feather':2},'bandage':{'leaf':1},'tobacco_bandage':{'bandage':1,'tobacco':1},'needle':{'bone':1},'bowl':{'shell':1},'drill':{'stick':2},'armor':{'leaf':2,'stick':3,'rope':2}}
 BUILD={'bed':{'leaf':5,'stick':3},'roof':{'long_stick':4,'rope':4,'leaf':6},'fire':{'stick':6},'dryer':{'long_stick':4,'rope':3},'trap':{'stick':5,'rope':2},'plot':{'stick':4,'rope':2},'collector':{'long_stick':3,'rope':2,'leaf':3},'chest':{'stick':6,'rope':2}}
@@ -701,15 +701,23 @@ def feed_water_trough(c,args):
  if not c.get('water_trough') or not args or len(args)>2:die('需要饮水槽和水，使用 water_animals 容器编号 [水量]')
  value=args[0];space=max(0,100-c.get('troughwater',0))
  if space<=1e-6:die('饮水槽已满')
- if value.isdigit():
+ if value.isascii() and value.isdigit():
   src=water_source(value)
   q=src['quality'];n=min(space,src['volume'],water_units(args[1] if len(args)>1 else None,src['volume']))
   debit_water(src,n)
  elif value in WATERS and len(args)==1:
-  if space<25-1e-6:die('不足一份饮水空间；可用编号倒少量水')
-  q=value;n=25.
-  if not has(q):die('背包缺少 '+q+'；水若在容器里，先用 containers 查编号，再用 water_animals 编号 [水量]')
-  take(q)
+  q=value
+  if has(q):
+   if space<25-1e-6:die('不足一份饮水空间；可用编号倒少量水')
+   n=25.;take(q)
+  else:
+   # Legacy single-argument clients can use matching carried water, without
+   # requiring the numbered/optional-amount syntax. Never take soup or camp vessels.
+   candidates=[(k,v) for k,v in vessels().items() if v.get('where')=='bag' and v.get('quality')==q and not v.get('ingredient') and v.get('volume',0)>0]
+   if not candidates:die('背包缺少 '+q+'；地面或火上容器请用 containers 查编号，再用 water_animals 编号 [水量]')
+   cid,src=min(candidates,key=lambda kv:(0,int(kv[0])) if kv[0].isascii() and kv[0].isdigit() else (1,kv[0]))
+   n=min(space,src['volume'],25.);debit_water(src,n)
+   print('兼容旧指令：使用随身容器',cid)
  else:die('需要饮水槽和水，使用 water_animals 容器编号 [水量]')
  c['troughwater']=min(100,c.get('troughwater',0)+n)
  if q=='dirty_water':c['trough_dirty']=c.get('trough_dirty',0)+n
@@ -1689,6 +1697,7 @@ if cmd=='locations':
  print({f'{x}W{y}S':v for (x,y),v in POI.items()});raise SystemExit
 if cmd=='containers':print('当地与随身容器',[(k,v['item'],v['where'],round(v['volume'],1),v['quality'],v['ingredient'],v['ready'],v.get('site')) for k,v in vessels().items() if local_vessel(v)]);print('空容器背包',{k:bagcount(k) for k in CAPACITY});raise SystemExit
 if cmd=='season':print('当前季节', '旱季' if season_at(s['time'])[0]=='dry' else '雨季','；天气',s['weather'],'；水源',water_quality());raise SystemExit
+if cmd=='help' and a.legacy_v037:print('v0.37 兼容模式：无参数 hunt、capture 物种、collect_trap snare 和单参数普通净水器按旧流程；新版编号补水仍可用。')
 if cmd=='help':print('活捉：capture 物种 → tie_animal → carry_animal → move → pen_animal → untie_animal 编号；套索：arm_trap snare → collect_trap snare（活捉已固定）→ carry_animal。信任≥80：whistle 编号 → move → pen_animal 转栏。animals 查看，drop_animal 临时放下。')
 if cmd=='help':print('普通／竹制净水器：filter_status 查地块；place_container 容器编号 ground 净水器地块；filter_water 源编号 load [水量] 或 filter_water 源编号 接水编号 [水量]（自动摆放），再等净水滤出。若同格也有泥净水器，用 load 明确倒进普通净水器。')
 if cmd=='help':print('主动打猎：hunt 观察（五格）；hunt status 查猎物；hunt approach 靠近一格；hunt shoot [BOW] 放箭；hunt axe [AXE] 处理近处停住的犰狳；hunt track 追血迹或走到尸体旁；hunt turtle 在有水河岸找龟，靠近后 hunt knife；hunt leave 放弃。距离是当前地图格内的猎物距离。');print('困难档 king：在完工屋顶的同格或上下左右相邻一格执行 save_checkpoint；睡床不存复活点。死亡后用 recover。');print('blueprints 查已知蓝图；blueprints locked 查缺失条件；building ITEM 查单项');print('野人搏斗：fight [WEAPON/fist] 每次一回合（可用 stone_axe 或旧式 axe）；flee N/S/E/W；美洲豹只能 fight，可打退或击杀；ground / pickup arrow ground COUNT / butcher native');print('resources | remove_stump INDEX | gather larva INDEX | collect_nest INDEX | mount_torch INDEX | gate open/close | elevator INDEX | move DIR sled | fill_insects ITEM | pottery bowl/big_bowl/bottle | stretch_frog | pickup dead_bird | butcher rotten_carcass');print('shelter INDEX / shelter outside 选择所在建筑地块');print('season | status 查看季节与营地烟雾暴露');print('food_values [ITEM] | food_timers | eat_rack dry/smoke | cook_slot ITEM | collect_cooked INDEX | eat_cooked INDEX');print('containers | place_container ITEM/ID ground/fire/bag [SITE for ground] | take_container ID | fill_container ID river | pour SRC DST [UNITS] | empty_container ID | drink_container ID | soup ID ITEM | wait HOURS | avoid | strike_hazard | move N/S/E/W [careful/normal/run] [地块编号]；look 查看出口');print('hygiene | swim | treat INDEX hand/needle/fish_bone/maggots/ants');print('armor | equip_armor ITEM LIMB | unequip_armor LIMB | water_quality | drink water/unsafe_water/dirty_water/river/rain | fill [river/rain] | boil [unsafe_water/dirty_water] | filter_water 源容器编号 [接水容器编号] [水量]；旧式 filter_water [unsafe_water/dirty_water]');print('skills | tool_uses | clear INDEX [TOOL] | chop ITEM [TOOL] | knock_coconut TOOL | demolish INDEX BUILDING [AXE] | cancel_blueprint INDEX');print('storage | carry_rules | stash ITEM FACILITY [COUNT] | retrieve ITEM FACILITY [COUNT] | pickup ITEM ground COUNT | drop ITEM ground COUNT');print('sites | ground | pickup ITEM [INDEX] | drop ITEM [INDEX] | harvestables | butcher SPECIES | harvest ITEM | chop ITEM | clear INDEX | take_mud | deposit_mud | drop_mud | extinguish [水物品/容器编号/torch] | fire remains | build ITEM [stage/blueprint] [INDEX] | climb INDEX | descend | cross INDEX');print('building ITEM | fuel ITEM | filter_water | draw_water SOURCE [接水容器编号] [水量] | shower | mixwater 容器编号 [水量] / mixwater 水物品 | mix | bricks | start_dry ITEM | smoke ITEM | charcoal | smelt | collect_job KIND | arm_trap TYPE [BAIT] | collect_trap TYPE | plots | crops | seed ITEM | dry_seed ITEM | plant CROP INDEX | harvest INDEX | till INDEX | water_plot INDEX [容器编号/water/unsafe_water/dirty_water] | fertilize INDEX ITEM | compost_add ITEM | compost_collect | fill_trough ITEM | animal_food | animals | leaf_pile ITEM | name_animal INDEX NAME | pet INDEX');print('new status look bag map recipes inspect | gather ITEM | move N/S/E/W | craft ITEM | build ITEM | eat ITEM | drink water/river/rain | fill | boil | light | cook ITEM | dry ITEM | sleep HOURS / sleep until HH:MM | wash | treat INDEX ITEM | hunt | fish | fight | flee | plant | harvest | checktrap | drop ITEM | stash ITEM | retrieve ITEM | torch | queen | ants | colonize | honey | capture SPECIES | feed ITEM | water_animals ITEM/容器编号 [水量] | clean | breed | pet');raise SystemExit
@@ -1976,7 +1985,16 @@ elif cmd=='filter_water':
  mud=c.get('mud_filter')
  ordinary=has_facility(c,'filter')
  use_ordinary=ordinary and (not mud or len(args)>=3 or (len(args)>1 and args[1]=='load'))
- if use_ordinary:
+ if use_ordinary and a.legacy_v037 and len(args)<=1 and not i.isdigit():
+  # v0.37 clients expect the old single-argument command to yield one
+  # backpack water serving. Numbered commands always use the new slow filter.
+  quality=i or next((k for k in WATERS[1:] if has(k)),'dirty_water')
+  if quality not in WATERS[1:]:die('指定待净化水')
+  if not has('bowl'):die('需要接水容器')
+  if not has(quality):die('缺少 '+quality)
+  take(quality)
+  if not add('water'):die('背包满')
+ elif use_ordinary:
   h=.1
   load_filter(c,args,h)
  elif not mud:die('需要净水器')
@@ -1995,6 +2013,7 @@ elif cmd=='filter_water':
   if c.get('cleanwater',0)>7+1e-8:die('不足一份储水空间')
   take(quality);c['cleanwater']=min(8,c.get('cleanwater',0)+1)
 elif cmd=='draw_water':
+ if a.legacy_v037 and len(args)<=1 and i!='mud_filter':i='collector'
  if i=='river':die('河边取水请用 fill_container 容器编号 river；draw_water 只取设施储水')
  if i not in ('','mud_filter','collector'):die('使用 draw_water mud_filter/collector [容器编号] [水量]')
  source='cleanwater' if i=='mud_filter' else 'rain'
@@ -2078,14 +2097,15 @@ elif cmd=='collect_trap':
  if not c.get('ready_traps',{}).get(i):die('尚未触发')
  pool='fish' if i in ('fish_trap','rod_trap','prawn_trap','large_fish_trap') else 'game'
  ready=[j for j,left in local_resource(pool) if left<=1e-8]
- if i=='snare' and live_capture(c):die('此处已有一只待处理的活捉动物')
+ if i=='snare' and not a.legacy_v037 and live_capture(c):die('此处已有一只待处理的活捉动物')
  if ready and r.random()<.65:
-  if i=='snare':
+  if i=='snare' and not a.legacy_v037:
    z=create_live_capture(c,r.choice(SNARE_SPECIES),r,bound=True)
    learn_blueprints(('pen',));print('套索活捉：',animal_label(z),'已被绳套固定；用 carry_animal 取下搬运')
   else:
    if not add('fish' if pool=='fish' else 'raw_meat',3 if i=='large_fish_trap' else 2):die('背包满')
    print('捕获成功')
+   if i=='snare':learn_blueprints(('pen',))
   resource_mark(pool,ready[0])
  else:print('空陷阱')
  c['ready_traps'].pop(i);c['armed'].pop(i)
@@ -2372,7 +2392,19 @@ elif cmd in ('fight','flee') and s['enemy']=='native':
 elif cmd in ('fight','flee') and s['enemy']=='jaguar':
  h=jaguar_round(cmd,i)
 elif cmd=='hunt':
- h=hunt_action(args,r)
+ if a.legacy_v037 and not args:
+  name,node=resource_take('game');available=available_weapons();weapon=max(available,key=lambda k:WEAPONS[k][0],default=None)
+  chance=WEAPONS[weapon][0] if weapon else .15
+  if weapon in BOWS:
+   v=shoot_arrow()
+   if v is not None:ground().setdefault('arrow',[]).append(v)
+  if r.random()<chance:
+   if weapon:wear(weapon,1)
+   resource_mark(name,node);species=r.choice(['capybara','tapir','peccary','armadillo']);species=armadillo_species(r) if species=='armadillo' else species
+   c.setdefault('carcasses',[]).append({'species':species,'expires':s['time']+20});print('尸体',species,'使用 butcher')
+  else:print('失败')
+  h=2
+ else:h=hunt_action(args,r)
 elif cmd in ('fish','fight','flee'):
  if cmd=='fish' and not seasonal_water():die('需要河流')
  if cmd=='fish':name,node=resource_take('fish')
@@ -2439,12 +2471,18 @@ elif cmd=='honey':
  c['honey']-=1;add('honey')
 elif cmd=='capture':
  if i not in CAPTURABLE or len(args)!=1:die('指定动物：'+', '.join(sorted(CAPTURABLE)))
- if live_capture(c):die('此处已有一只待处理的活捉动物')
+ if a.legacy_v037:
+  if not c.get('pen'):die('本地需要围栏')
+  if pen_slots(c)>=6:die('围栏已满')
+ elif live_capture(c):die('此处已有一只待处理的活捉动物')
  if not has('blowpipe'):die('需要吹箭筒')
- name,node=resource_take('game');pay({'dart':1})
+ name,node=resource_take('game');pay({'dart':1,'rope':1} if a.legacy_v037 else {'dart':1})
  if r.random()<.8:
-  resource_mark(name,node);z=create_live_capture(c,i,r)
-  print('吹箭放倒了动物：',animal_label(z),'；三小时内用 tie_animal 捆住')
+  resource_mark(name,node)
+  if a.legacy_v037:
+   c.setdefault('animals',[]).append({'species':armadillo_species(r) if i=='armadillo' else i,'sex':r.choice(['M','F']),'food':80.,'water':80.,'trust':0.,'age':72.});print('捕获成功')
+  else:
+   z=create_live_capture(c,i,r);print('吹箭放倒了动物：',animal_label(z),'；三小时内用 tie_animal 捆住')
  else:print('动物逃走')
 elif cmd in ('tie_animal','carry_animal','pen_animal','untie_animal','drop_animal','whistle'):
  animal_handling(cmd,args,c)
